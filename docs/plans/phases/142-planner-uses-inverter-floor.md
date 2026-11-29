@@ -1,6 +1,6 @@
 # Phase 142: Planner uses the inverter's own low-battery floor
 
-Status: In progress
+Status: Done, merged (5f9cdae8aa9acbff42c92cfddf5c630f47947b93, PR #271)
 
 ## Why
 
