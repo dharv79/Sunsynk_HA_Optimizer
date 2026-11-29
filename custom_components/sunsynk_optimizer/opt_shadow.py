@@ -542,7 +542,7 @@ class ShadowMixin:
         bridge = newsvendor_target(self._get_hourly_forecast_kwh(), avg_consumption_kw, battery_capacity_kwh, ratio)
         if bridge is None:
             return empty
-        target = bridge if bridge >= 100 else apply_soc_adjustments(bridge, drain_adjustment, nudge)
+        target = bridge if bridge >= 100 else apply_soc_adjustments(bridge, drain_adjustment, nudge, *self._floors())
         return {
             "target_soc_newsvendor": target, "newsvendor_ratio": ratio, "newsvendor_quantile": quantile,
             "newsvendor_under_p": costs[0], "newsvendor_over_p": costs[1],

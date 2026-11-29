@@ -161,6 +161,14 @@ Catches a night where the Flux 1 charge silently fails (cloud write lost, invert
 
 `planning.BATTERY_BOTTOM_SOC = 20` (the inverter stops discharging) and `BATTERY_LOW_SOC = 25` (it starts slowing discharge). The bottom is the floor for the solar bridge and the evening reserve / KPI reserve. The low mark is the target for the estimated 06:00 SOC (`apply_soc_adjustments`) and the peak-cover floor, so the house gets full-power discharge through the morning and the 16:00–19:00 peak. Values unchanged; previously literals.
 
+### Planner follows the inverter's floor (phase 142, 29/11/2026)
+
+- **Source:** the inverter's low-battery SOC (`batteryLowCap`, via `planning.battery_floor_soc`) is kept in `OptimizerState.inverter_floor_soc` from the 06:20 settings check and the 22:00 floor review. A failed read keeps the last value.
+- **Floors:** `planning.planning_floors(floor)` gives (bottom, low) = (floor, floor + `FLOOR_LOW_MARGIN` 5). Unknown, or outside `FLOOR_MIN_SOC` 10 to `FLOOR_MAX_SOC` 60, falls back to the fixed (20, 25), so nothing moves until a read succeeds. 10% is the Sunsynk W5.3's 90% depth of discharge.
+- **Used by:** the overnight bridge (`bridge_soc` via `select_target_soc`), `apply_soc_adjustments`, `apply_user_override`, peak cover (`floor_soc` = low), the newsvendor shadow target and the outage runtime estimate. The 01:55 plan record logs `planning_floor_soc`.
+- **Unchanged:** KPI, report, twin and MPC shadow maths keep the fixed constants. They are measurement only.
+- **Effect:** with the inverter at 20% nothing changes. At 15% every target and the peak-cover requirement drop by 5 points.
+
 ## Plan push retry (14/10/2026)
 
 Phase 32. When the 01:55 (or startup) plan push fails, `_arm_plan_retry` re-pushes the same payload every `PLAN_RETRY_INTERVAL_MINUTES` (10) while `planning.plan_retry_due` holds: the retry lands between 01:30 and 02:40 and fewer than 5 retries have run. A daytime startup failure therefore doesn't retry. The handle is unpersisted; any new plan run cancels it. Each retry stops in monitor mode or while `_slots_held()`. On success it sets `api_ok`/`retrying` on `last_import_plan` (and `nightly_import_plan` when the payload matches), clears `last_error` and notifies "import plan set (retry N)". When the window runs out it notifies "import plan NOT applied". The plan notification says "retrying every 10 min" while a retry is armed. The 02:20 watchdog may also re-push; both pushes are idempotent. Tests: `test_plan_retry_due`.

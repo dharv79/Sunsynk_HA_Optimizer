@@ -15,6 +15,8 @@ from datetime import datetime
 from typing import Any
 
 from .core import (
+    BATTERY_BOTTOM_SOC,
+    BATTERY_LOW_SOC,
     CHARGE_EFFICIENCY,
     _is_number,
     _median,
@@ -109,6 +111,28 @@ def battery_floor_soc(settings: Any) -> tuple[float | None, str | None, list[str
             if 0 <= value <= 100:
                 return value, name, names
     return None, None, names
+
+
+# Phase 142: the planner follows the inverter's own low-battery setting instead of the fixed 20/25.
+FLOOR_LOW_MARGIN = BATTERY_LOW_SOC - BATTERY_BOTTOM_SOC  # the low mark sits this far above the floor (5)
+FLOOR_MIN_SOC = 10  # never plan below 10%: the Sunsynk W5.3's recommended 90% depth of discharge
+FLOOR_MAX_SOC = 60  # a read-back above this is not a plausible discharge floor
+
+
+def planning_floors(inverter_floor_soc: Any) -> tuple[int, int]:
+    """(bottom, low) SOC % for the planner from the inverter's low-battery setting (phase 142).
+
+    bottom is the inverter's floor (it stops discharging there); low is FLOOR_LOW_MARGIN above it
+    (the 06:00 target and peak-cover floor). Unknown, non-numeric or outside FLOOR_MIN_SOC..FLOOR_MAX_SOC
+    -> the old fixed (BATTERY_BOTTOM_SOC, BATTERY_LOW_SOC), so a failed read never moves the plan.
+    """
+    if not _is_number(inverter_floor_soc):
+        return BATTERY_BOTTOM_SOC, BATTERY_LOW_SOC
+    value = float(inverter_floor_soc)
+    if not FLOOR_MIN_SOC <= value <= FLOOR_MAX_SOC:
+        return BATTERY_BOTTOM_SOC, BATTERY_LOW_SOC
+    bottom = int(round(value))
+    return bottom, bottom + FLOOR_LOW_MARGIN
 
 
 def floor_saving_gbp(

@@ -540,6 +540,7 @@ class OvernightMixin:
             "rate_source": rate_source,
             "bms_shadow_window_end": bms_shadow_end,
             "logic_branch": logic_branch,
+            "planning_floor_soc": self._floors()[0],
             "full_window_end": full_window_end,
             "full_window_live": full_window_live and logic_branch == "full_window",
         }
@@ -654,6 +655,7 @@ class OvernightMixin:
         skip_would = is_full_day and not full_due
         if skip_would and cfg.get(CONF_FULL_CHARGE_SKIP_LIVE, DEFAULT_FULL_CHARGE_SKIP_LIVE) and self.operation_mode != "monitor":
             is_full_day = False
+        bottom_soc, low_soc = self._floors()  # phase 142: the inverter's own low-battery setting
         decision = select_target_soc(
             is_full_day=is_full_day,
             low_solar_forecast_kwh=low_solar_forecast_kwh,
@@ -665,6 +667,7 @@ class OvernightMixin:
             hourly_correction=applied_correction,
             # Ramp safety net built from the RAW (pessimistic) daily forecast.
             synthetic_profile=self._synthetic_hourly_forecast(raw_forecast_kwh),
+            bottom_soc=bottom_soc,
         )
         target_soc = decision.target_soc
 
@@ -684,7 +687,7 @@ class OvernightMixin:
                 paired_days, now.date(), band, away
             )
             nudge = feedback_adj if feedback_live else soc_adjustment
-            target_soc = apply_soc_adjustments(target_soc, overnight_drain_adjustment, nudge)
+            target_soc = apply_soc_adjustments(target_soc, overnight_drain_adjustment, nudge, bottom_soc, low_soc)
         # Phase 64/70/82 (shadow): see _async_shadow_forecast_fields.
         shadow_forecast_fields = await self._async_shadow_forecast_fields(
             decision, forecast_fallback, paired_days, now.date(), band, avg_consumption_kw, battery_capacity_kwh,
@@ -707,7 +710,7 @@ class OvernightMixin:
 
         # Phase 46: a one-night user override (service) wins over every other cap.
         target_soc, user_override = apply_user_override(
-            target_soc, self.coordinator.state.user_override, now.date().isoformat(), soc
+            target_soc, self.coordinator.state.user_override, now.date().isoformat(), soc, bottom_soc
         )
 
         # Phase 131: effective/used/BMS-limited charge rate, and the Flux 1 window sized from it
@@ -1226,6 +1229,7 @@ class OvernightMixin:
         exposes no floor the record still lists the candidate key names, so feasibility is visible."""
         settings = await self._async_api_read("Battery floor", self.coordinator.api.async_read_settings, self.inverter_serial)
         floor, key, names = battery_floor_soc(settings)
+        self._remember_inverter_floor(floor)
         paired = await self.data_logger.async_load_paired_days(days=30)
         prices, _sources = self._tariff_prices(dt_util.parse_date(date))
         saving = floor_saving_gbp(paired, floor, FLOOR_CANDIDATE_SOC, self._capacity_kwh(self.cfg), prices)
