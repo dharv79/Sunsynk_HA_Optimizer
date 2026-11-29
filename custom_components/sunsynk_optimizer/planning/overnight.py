@@ -75,9 +75,11 @@ def forecast_band(forecast_kwh: float) -> str:
     return "shoulder"
 
 
-def bridge_soc(energy_kwh: float, battery_capacity_kwh: float) -> int:
-    """SOC% needed to cover `energy_kwh` of load on top of the battery bottom, clamped 30-100."""
-    return max(30, min(100, int(BATTERY_BOTTOM_SOC + energy_kwh / battery_capacity_kwh * 100)))
+def bridge_soc(energy_kwh: float, battery_capacity_kwh: float, bottom_soc: int = BATTERY_BOTTOM_SOC) -> int:
+    """SOC% needed to cover `energy_kwh` of load on top of the battery bottom, clamped 30-100.
+
+    `bottom_soc` is the inverter's own floor (phase 142, `planning_floors`); the default is the old fixed 20."""
+    return max(30, min(100, int(bottom_soc + energy_kwh / battery_capacity_kwh * 100)))
 
 
 def walk_bridge_gap(
@@ -152,6 +154,7 @@ def select_target_soc(
     hourly_forecast_kwh: dict[int, float] | None = None,
     hourly_correction: float = 1.0,
     synthetic_profile: dict[int, float] | None = None,
+    bottom_soc: int = BATTERY_BOTTOM_SOC,
 ) -> TargetDecision:
     """Pick the overnight target SOC. See CLAUDE.md "SOC target selection".
 
@@ -168,10 +171,10 @@ def select_target_soc(
         # Bridge like a normal day (margin, blend, synthetic ramp, hourly walk), never below
         # the bare "charge to solar start" bridge — a 7-14 kWh forecast can't fill the battery
         # from PV alone, so the bare bridge used to leave the morning short (phase 126).
-        bare = bridge_soc(hours_to_solar * avg_consumption_kw, battery_capacity_kwh)
+        bare = bridge_soc(hours_to_solar * avg_consumption_kw, battery_capacity_kwh, bottom_soc)
         bridged = _bridge_decision(
             hours_to_solar, avg_consumption_kw, battery_capacity_kwh, low_solar_forecast_kwh,
-            hourly_forecast_kwh, hourly_correction, synthetic_profile,
+            hourly_forecast_kwh, hourly_correction, synthetic_profile, bottom_soc,
         )
         if bridged.target_soc < bare:
             return TargetDecision(bare, "weekly_full_charge_day_bridge")
@@ -186,7 +189,7 @@ def select_target_soc(
     if hourly_forecast_kwh or hours_to_solar is not None:
         return _bridge_decision(
             hours_to_solar, avg_consumption_kw, battery_capacity_kwh, low_solar_forecast_kwh,
-            hourly_forecast_kwh, hourly_correction, synthetic_profile,
+            hourly_forecast_kwh, hourly_correction, synthetic_profile, bottom_soc,
         )
 
     # sun.sun unavailable — band-based fallback.
@@ -201,6 +204,7 @@ def _bridge_decision(
     hourly_forecast_kwh: dict[int, float] | None,
     hourly_correction: float,
     synthetic_profile: dict[int, float] | None,
+    bottom_soc: int = BATTERY_BOTTOM_SOC,
 ) -> TargetDecision:
     """The normal day's bridge target: hourly walk if available, else the simple bridge + ramp.
 
@@ -209,19 +213,19 @@ def _bridge_decision(
     if hourly_forecast_kwh:
         gap, bridge_hour = walk_bridge_gap(hourly_forecast_kwh, avg_consumption_kw, hourly_correction)
         return blend_toward_full(TargetDecision(
-            bridge_soc(gap, battery_capacity_kwh), "solar_bridge_hourly",
+            bridge_soc(gap, battery_capacity_kwh, bottom_soc), "solar_bridge_hourly",
             hourly_forecast_used=True, bridge_hour=bridge_hour,
         ), low_solar_forecast_kwh)
 
     # Simple bridge assumes solar covers load the instant the sun is up; the
     # synthetic ramp tops it up on slow-ramp mornings.
     decision = TargetDecision(
-        bridge_soc(hours_to_solar * avg_consumption_kw * BRIDGE_LOAD_MARGIN, battery_capacity_kwh),
+        bridge_soc(hours_to_solar * avg_consumption_kw * BRIDGE_LOAD_MARGIN, battery_capacity_kwh, bottom_soc),
         "solar_bridge",
     )
     if synthetic_profile is not None:
         gap, decision.bridge_hour = walk_bridge_gap(synthetic_profile, avg_consumption_kw)
-        ramp = bridge_soc(gap, battery_capacity_kwh)
+        ramp = bridge_soc(gap, battery_capacity_kwh, bottom_soc)
         if ramp > decision.target_soc:
             decision.target_soc = ramp
             decision.reason = "solar_bridge_ramp"
@@ -229,11 +233,19 @@ def _bridge_decision(
     return blend_toward_full(decision, low_solar_forecast_kwh)
 
 
-def apply_soc_adjustments(target_soc: int, drain_adjustment: int, evening_adjustment: int) -> int:
-    """Add the drain buffer and evening nudge, keeping the estimated 06:00 SOC above the low mark."""
-    target = max(BATTERY_BOTTOM_SOC, min(100, target_soc + drain_adjustment + evening_adjustment))
-    if drain_adjustment > 0 and target - drain_adjustment < BATTERY_LOW_SOC:
-        target = min(100, BATTERY_LOW_SOC + drain_adjustment)
+def apply_soc_adjustments(
+    target_soc: int,
+    drain_adjustment: int,
+    evening_adjustment: int,
+    bottom_soc: int = BATTERY_BOTTOM_SOC,
+    low_soc: int = BATTERY_LOW_SOC,
+) -> int:
+    """Add the drain buffer and evening nudge, keeping the estimated 06:00 SOC above the low mark.
+
+    `bottom_soc` / `low_soc` follow the inverter's floor (phase 142); defaults are the fixed 20 / 25."""
+    target = max(bottom_soc, min(100, target_soc + drain_adjustment + evening_adjustment))
+    if drain_adjustment > 0 and target - drain_adjustment < low_soc:
+        target = min(100, low_soc + drain_adjustment)
     return target
 
 
@@ -1153,7 +1165,11 @@ def next_plan_date(now: datetime) -> date:
 
 
 def apply_user_override(
-    target_soc: int, override: dict[str, Any] | None, plan_date: str, soc: float | None
+    target_soc: int,
+    override: dict[str, Any] | None,
+    plan_date: str,
+    soc: float | None,
+    bottom_soc: int = BATTERY_BOTTOM_SOC,
 ) -> tuple[int, str | None]:
     """Apply a one-night override after every other cap. Returns (target, "set"/"skip"/None).
 
@@ -1166,10 +1182,10 @@ def apply_user_override(
     if override.get("skip"):
         if soc is None:
             return target_soc, None
-        return max(BATTERY_BOTTOM_SOC, min(target_soc, int(soc))), "skip"
+        return max(bottom_soc, min(target_soc, int(soc))), "skip"
     wanted = override.get("soc")
     if isinstance(wanted, (int, float)) and not isinstance(wanted, bool):
-        return max(BATTERY_BOTTOM_SOC, min(100, int(round(wanted)))), "set"
+        return max(bottom_soc, min(100, int(round(wanted)))), "set"
     return target_soc, None
 
 

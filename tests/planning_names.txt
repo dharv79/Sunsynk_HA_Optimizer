@@ -727,3 +727,7 @@ om_ensemble_band
 OM_ENSEMBLE_MIN_MEMBERS
 om_backfill_missing
 deploy_announced
+FLOOR_LOW_MARGIN
+FLOOR_MAX_SOC
+FLOOR_MIN_SOC
+planning_floors

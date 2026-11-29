@@ -78,6 +78,7 @@ from .planning import (
     clip_text,
     NOTIFICATION_KEEP_CHARS,
     config_time_problems,
+    planning_floors,
 )
 from .opt_common import (
     _INITIAL_REFRESH_MAX_RETRIES,
@@ -367,6 +368,15 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
     def _cfg_str(self, key: str, cfg: dict[str, Any] | None = None) -> str:
         """Stripped string config value ('' when unset) — blank means feature disabled."""
         return str((cfg if cfg is not None else self.cfg).get(key, "")).strip()
+
+    def _floors(self) -> tuple[int, int]:
+        """(bottom, low) SOC % for planning, from the inverter's low-battery setting (phase 142)."""
+        return planning_floors(self.coordinator.state.inverter_floor_soc)
+
+    def _remember_inverter_floor(self, floor: float | None) -> None:
+        """Keep the inverter's low-battery SOC from a settings read; a failed read keeps the last one."""
+        if floor is not None and floor != self.coordinator.state.inverter_floor_soc:
+            self.coordinator.update_state(touch=False, inverter_floor_soc=floor)
 
     def _capacity_kwh(self, cfg: dict[str, Any] | None = None) -> float:
         """Configured battery capacity (kWh), floored so it never divides by zero."""

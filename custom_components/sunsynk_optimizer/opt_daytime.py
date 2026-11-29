@@ -50,7 +50,6 @@ from .planning import (
     hold_floor_restore_due,
     hold_readback_ok,
     tou_slots_from_settings,
-    BATTERY_BOTTOM_SOC,
     grid_online_from_voltage,
     outage_record,
     outage_runtime_hours,
@@ -778,7 +777,7 @@ class DaytimeMixin:
         soc = self._essential_state(self.battery_soc_entity)
         load_w = self._essential_state(self.load_power_entity)
         hours = outage_runtime_hours(
-            soc, BATTERY_BOTTOM_SOC, self._capacity_kwh(), None if load_w is None else load_w / 1000
+            soc, self._floors()[0], self._capacity_kwh(), None if load_w is None else load_w / 1000
         )
         self.coordinator.update_state(
             touch=False, persist=False,
@@ -1151,7 +1150,7 @@ class DaytimeMixin:
         plan = peak_cover_plan_split(
             soc, capacity, start - minutes, solar_kwh, load_kw, peak_load_kwh, typical_kwh,
             charge_rate_kw, prices["day"], prices["peak"], margin=peak_margin, wear_pence=self._wear_pence(),
-            min_soc=self.coordinator.state.peak_min_soc,
+            min_soc=self.coordinator.state.peak_min_soc, floor_soc=self._floors()[1],
         )
         actionable = plan["decision"] in ("top_up", "hold") and plan["push_now"]
         if minutes < PEAK_COVER_FROM_MINUTES and plan["decision"] != "hold":
@@ -1237,7 +1236,7 @@ class DaytimeMixin:
         return peak_cover_plan_split(
             soc, capacity, minutes_to_peak, min(raw_kwh, scaled_kwh), load_kw, peak_load_kwh,
             typical_kwh, charge_rate_kw, prices["day"], prices["peak"], margin=margin, wear_pence=self._wear_pence(),
-            min_soc=self.coordinator.state.peak_min_soc,
+            min_soc=self.coordinator.state.peak_min_soc, floor_soc=self._floors()[1],
         )["decision"]
 
     async def _async_hold_floor_decide(self, plan: dict[str, Any], soc: float, minutes: int, actionable: bool) -> dict[str, Any]:
