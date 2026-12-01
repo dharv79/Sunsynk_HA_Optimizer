@@ -1,6 +1,6 @@
 # Phase 144: Re-apply Low Batt to the filler timer slots after each Flux push
 
-Status: In progress
+Status: Done, merged (5a854c002e2b46fb7ca806349f23507926d22d31, PR #275), released in 2.3.19
 
 ## Why
 
