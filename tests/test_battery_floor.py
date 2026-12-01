@@ -84,3 +84,49 @@ def test_peak_cover_needs_less_with_lower_floor():
     default = planning.peak_cover_plan_split(*args)
     lower = planning.peak_cover_plan_split(*args, floor_soc=20)
     assert lower["required_soc"] < default["required_soc"]
+
+
+# Phase 143: the floor follows the timer slots too (with Use Timer on, a slot's SOC stops discharge).
+
+
+def _slots(rows):
+    """Settings dict for six slots: (start, soc, grid_charge)."""
+    out = {"batteryLowCap": "15"}
+    for n, (start, soc, grid) in enumerate(rows, start=1):
+        out.update({f"sellTime{n}": start, f"cap{n}": str(soc), f"time{n}on": "true" if grid else "false"})
+    return out
+
+
+USER_SLOTS = [("00:00", 20, False), ("02:00", 100, True), ("05:00", 20, False),
+              ("16:00", 85, False), ("16:15", 20, False), ("19:00", 20, False)]
+
+
+def test_slot_floor_ignores_charge_peak_and_hold_slots():
+    assert planning.slot_floor_soc(_slots(USER_SLOTS)) == 20
+    rows = [("00:00", 15, False), ("02:00", 100, True), ("05:00", 92, False),
+            ("16:00", 40, False), ("17:00", 35, False), ("19:00", 18, False)]
+    assert planning.slot_floor_soc(_slots(rows)) == 18  # 92 = hold, 16:00-19:00 = optimiser's slots
+
+
+def test_slot_floor_none_when_unreadable_or_no_discharge_slot():
+    assert planning.slot_floor_soc(None) is None
+    assert planning.slot_floor_soc({"batteryLowCap": "15"}) is None
+    rows = [("00:00", 100, True)] + [("16:00", 20, False)] * 5
+    assert planning.slot_floor_soc(_slots(rows)) is None
+
+
+def test_effective_floor_takes_the_higher_setting():
+    parts = planning.effective_floor_soc(_slots(USER_SLOTS))
+    assert parts == {"floor": 20.0, "low_batt_soc": 15.0, "slot_floor_soc": 20}
+    lower = [(t, 15 if s == 20 else s, g) for t, s, g in USER_SLOTS]
+    assert planning.effective_floor_soc(_slots(lower))["floor"] == 15.0
+    higher_low = dict(_slots(lower), batteryLowCap="25")
+    assert planning.effective_floor_soc(higher_low)["floor"] == 25.0
+
+
+def test_effective_floor_falls_back_to_either_part():
+    assert planning.effective_floor_soc({"batteryLowCap": "15"}) == {"floor": 15.0, "low_batt_soc": 15.0, "slot_floor_soc": None}
+    no_low = {k: v for k, v in _slots(USER_SLOTS).items() if k != "batteryLowCap"}
+    assert planning.effective_floor_soc(no_low)["floor"] == 20.0
+    assert planning.effective_floor_soc(None) == {"floor": None, "low_batt_soc": None, "slot_floor_soc": None}
+    assert planning.planning_floors(planning.effective_floor_soc(_slots(USER_SLOTS))["floor"]) == (20, 25)

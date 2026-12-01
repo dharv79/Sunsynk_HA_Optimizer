@@ -65,6 +65,7 @@ from .planning import (
     FORECAST_QUANTILE_HISTORY_DAYS,
     FLOOR_CANDIDATE_SOC,
     battery_floor_soc,
+    effective_floor_soc,
     CLOUD_DAYLIGHT_HOURS,
     cloud_bucket,
     daylight_cloud_cover,
@@ -1223,18 +1224,23 @@ class OvernightMixin:
             return None
 
     async def _async_review_battery_floor(self, date: str) -> dict[str, Any]:
-        """22:00: read the inverter's low-battery SOC and log what a lower floor would have saved (phase 84).
+        """22:00: read the inverter's floor (Low Batt or timer slots, phase 143) and log what a lower one would save (phase 84).
 
         Read-only (also in monitor mode): the setting is never written. When the settings read-back
         exposes no floor the record still lists the candidate key names, so feasibility is visible."""
         settings = await self._async_api_read("Battery floor", self.coordinator.api.async_read_settings, self.inverter_serial)
-        floor, key, names = battery_floor_soc(settings)
+        _low_batt, key, names = battery_floor_soc(settings)
+        parts = effective_floor_soc(settings)  # phase 143: Low Batt or the timer-slot floor, the higher
+        floor = parts["floor"]
+        if parts["slot_floor_soc"] is not None and floor == parts["slot_floor_soc"] and floor != parts["low_batt_soc"]:
+            key = "timer_slot"
         self._remember_inverter_floor(floor)
         paired = await self.data_logger.async_load_paired_days(days=30)
         prices, _sources = self._tariff_prices(dt_util.parse_date(date))
         saving = floor_saving_gbp(paired, floor, FLOOR_CANDIDATE_SOC, self._capacity_kwh(self.cfg), prices)
         record = {
             "date": date, "battery_floor_soc": floor, "floor_key": key, "floor_keys": names,
+            "low_batt_soc": parts["low_batt_soc"], "slot_floor_soc": parts["slot_floor_soc"],
             "candidate_soc": FLOOR_CANDIDATE_SOC, "window_days": saving["days"], "hit_days": saving["hit_days"],
             "saving_30d_gbp": saving["saving_gbp"],
         }

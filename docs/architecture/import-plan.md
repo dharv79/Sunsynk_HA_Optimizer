@@ -169,6 +169,13 @@ Catches a night where the Flux 1 charge silently fails (cloud write lost, invert
 - **Unchanged:** KPI, report, twin and MPC shadow maths keep the fixed constants. They are measurement only.
 - **Effect:** with the inverter at 20% nothing changes. At 15% every target and the peak-cover requirement drop by 5 points.
 
+### Floor follows the timer slots (phase 143, 01/12/2026)
+
+- **Why:** with Use Timer on, a slot's SOC also stops discharge. On 30/11 Low Batt was 15% but the discharge slots held 20%, and the battery stopped at 20%.
+- **Floor:** `planning.effective_floor_soc(settings)` = the higher of Low Batt and `planning.slot_floor_soc`. The slot floor is the highest SOC among grid-charge-off slots starting outside 16:00-19:00 with SOC at most `FLOOR_MAX_SOC`. That skips charge targets, the optimiser's peak slots, holds and free-event slots. Either part alone is used if the other can't be read.
+- **Stored:** by the 06:20 settings check and the 22:00 floor review, not while a free event holds the slots.
+- **Logged:** the `battery_floor` record adds `low_batt_soc` and `slot_floor_soc`; `floor_key` is `timer_slot` when the slots set the floor.
+
 ## Plan push retry (14/10/2026)
 
 Phase 32. When the 01:55 (or startup) plan push fails, `_arm_plan_retry` re-pushes the same payload every `PLAN_RETRY_INTERVAL_MINUTES` (10) while `planning.plan_retry_due` holds: the retry lands between 01:30 and 02:40 and fewer than 5 retries have run. A daytime startup failure therefore doesn't retry. The handle is unpersisted; any new plan run cancels it. Each retry stops in monitor mode or while `_slots_held()`. On success it sets `api_ok`/`retrying` on `last_import_plan` (and `nightly_import_plan` when the payload matches), clears `last_error` and notifies "import plan set (retry N)". When the window runs out it notifies "import plan NOT applied". The plan notification says "retrying every 10 min" while a retry is armed. The 02:20 watchdog may also re-push; both pushes are idempotent. Tests: `test_plan_retry_due`.
