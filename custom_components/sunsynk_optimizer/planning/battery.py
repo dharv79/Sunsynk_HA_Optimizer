@@ -22,7 +22,9 @@ from .core import (
     _median,
     _snap,
     _snap_delta,
+    hhmm_to_minutes,
 )
+from .shadow import TOU_PEAK_FROM_MINUTES, TOU_PEAK_TO_MINUTES, tou_slots_from_settings
 
 
 # Battery capacity tracking (phase 34). Shadow: never changes battery_capacity.
@@ -117,6 +119,44 @@ def battery_floor_soc(settings: Any) -> tuple[float | None, str | None, list[str
 FLOOR_LOW_MARGIN = BATTERY_LOW_SOC - BATTERY_BOTTOM_SOC  # the low mark sits this far above the floor (5)
 FLOOR_MIN_SOC = 10  # never plan below 10%: the Sunsynk W5.3's recommended 90% depth of discharge
 FLOOR_MAX_SOC = 60  # a read-back above this is not a plausible discharge floor
+
+# Phase 143: with Use Timer on, a slot's SOC is where discharge stops in that slot.
+SLOT_FLOOR_SKIP_FROM_MINUTES = TOU_PEAK_FROM_MINUTES  # 16:00-19:00 slots belong to the optimiser's
+SLOT_FLOOR_SKIP_TO_MINUTES = TOU_PEAK_TO_MINUTES  # peak cover / export / trims, not the user's floor
+
+
+def slot_floor_soc(settings: Any) -> int | None:
+    """Highest SOC the battery is held at by the inverter's discharge timer slots (phase 143); None if unknown.
+
+    Counts slots with grid charge off that start outside 16:00-19:00 and whose SOC is at most
+    FLOOR_MAX_SOC. Grid-charge slots hold a charge target, 16:00-19:00 slots are the optimiser's own,
+    and a higher SOC is a temporary hold or free-event slot, not a floor. Unreadable slots -> None.
+    """
+    slots = tou_slots_from_settings(settings)
+    if not slots:
+        return None
+    caps = []
+    for slot in slots:
+        minute = hhmm_to_minutes(slot["time"])
+        if slot["grid_charge"] or minute is None:
+            continue
+        if SLOT_FLOOR_SKIP_FROM_MINUTES <= minute < SLOT_FLOOR_SKIP_TO_MINUTES:
+            continue
+        if 0 <= slot["soc"] <= FLOOR_MAX_SOC:
+            caps.append(slot["soc"])
+    return max(caps) if caps else None
+
+
+def effective_floor_soc(settings: Any) -> dict[str, Any]:
+    """The SOC the battery really stops at (phase 143): the higher of Low Batt and the discharge-slot floor.
+
+    {"floor": %, "low_batt_soc": %, "slot_floor_soc": %}; any part None when unreadable. Either
+    setting stops the discharge, so the higher one wins; with neither readable the floor is None.
+    """
+    low_batt = battery_floor_soc(settings)[0]
+    slot = slot_floor_soc(settings)
+    known = [v for v in (low_batt, slot) if v is not None]
+    return {"floor": float(max(known)) if known else None, "low_batt_soc": low_batt, "slot_floor_soc": slot}
 
 
 def planning_floors(inverter_floor_soc: Any) -> tuple[int, int]:

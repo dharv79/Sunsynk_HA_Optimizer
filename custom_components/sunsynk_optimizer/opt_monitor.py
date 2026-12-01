@@ -31,7 +31,7 @@ from .data_logger import RECORD_TYPES
 from .flux_helpers import kpi_prices_pence
 from .planning import (
     audit_daily_types,
-    battery_floor_soc,
+    effective_floor_soc,
     redact_settings_changes,
     settings_change_text,
     settings_changes,
@@ -553,7 +553,7 @@ class MonitorMixin:
         if not isinstance(settings, dict) or not settings:
             return
         flags, matched, unmatched = settings_efficiency_check(settings)
-        self._remember_inverter_floor(battery_floor_soc(settings)[0])  # phase 142: before 13:30 peak cover
+        self._remember_inverter_floor(effective_floor_soc(settings)["floor"])  # phases 142/143: before 13:30 peak cover
         signature = json.dumps([[f["key"], str(f["value"])] for f in flags])
         previous = (self.coordinator.state.settings_flags or {}).get("signature")
         date = dt_util.now().date().isoformat()

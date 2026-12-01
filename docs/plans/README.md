@@ -17,7 +17,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 7. Gas cost per-sensor dating fix (1.0.11b9) | Done, merged (2eb679c, PR #17) | S, actual not recorded |
 | 8. Weekly digest covers a full 7 days | Done, merged (6f45de0, PR #19) | XS, ~15k actual |
 | 9. Cost-aware export go-live decision | Done: decided to keep shadow mode (no code change) | XS, ~15k actual |
-| 10. Free electricity event (sell before, refill during) | In progress — planner done (a7fb3ee, PR #23); manual entry done and merged (cbee324, PR #25; in 1.0.11b13); validation/startup-warning fixes merged (fb0d791, PR #27; in 1.0.11b14); Octopus auto-detect not started | M, ~60-90k |
+| 10. Free electricity event (sell before, refill during) | On hold (29/11/2026) — planner done (a7fb3ee, PR #23); manual entry done and merged (cbee324, PR #25; in 1.0.11b13); validation/startup-warning fixes merged (fb0d791, PR #27; in 1.0.11b14); Octopus auto-detect parked: user enters events manually; reopen only with a live session entity sample | M, ~60-90k |
 | 11. Latest complete cost day in the 22:00 bundle (1.0.12b1) | Done, merged (af7d6ac, PR #30) | XS, ~25k actual |
 | 12. Learned household load (+ zero day_actuals guard) (1.0.12b3) | Done, merged (7a1809a, PR #35) | S, ~35k actual |
 | 13. Charge losses and in-window load in Flux 1 sizing (1.0.12b3) | Done, merged (2c0833b, PR #37) | XS, ~25k actual |
@@ -150,6 +150,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 140. Forecast confidence from the Open-Meteo ensemble, shadow (user request 28/11/2026) | Done, merged (222966bbca79c0e2f83433c1ffca9efde9561a1a, PR #265), released in 2.3.14 | S, ~25k actual |
 | 141. Report every Open-Meteo backfill outcome to the debug stream (user request 28/11/2026) | Done, merged (7b1d9d6d8654fa81b4701be4194f6b965c7fb9b4, PR #267), released in 2.3.15 | XS, ~15-25k |
 | 142. Planner uses the inverter's own low-battery floor (user request 29/11/2026) | Done, merged (5f9cdae8aa9acbff42c92cfddf5c630f47947b93, PR #271) | S, ~35k actual |
+| 143. Planner floor follows the inverter's timer slots (user request 01/12/2026) | In progress | S, ~30k |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
 

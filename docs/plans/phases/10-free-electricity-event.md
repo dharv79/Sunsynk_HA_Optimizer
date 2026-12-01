@@ -1,12 +1,13 @@
 # Phase 10 — Free electricity event (sell before, refill during)
 
-**Status:** In progress. **Size:** M, ~60-90k est.
+**Status:** On hold (29/11/2026). **Size:** M, ~60-90k est.
 
 ## Progress
 
 - `plan_free_event` (planner, `planning.py`, unit-tested) — done, merged (a7fb3ee, PR #23).
 - Manual entry path — done, merged (cbee324, PR #25; released in 1.0.11b13; follow-up validation fix fb0d791, PR #27, b14): coordinator state (`free_event`, manual start/end), config options (`free_event_charge_rate_kw`/`free_event_export_rate_kw`), `datetime.py` start/end entities, `button.cancel_free_event`, `sensor.free_event`, execution listeners (sell/free start/end, restart-safe timer resume), do-not-break rule 7 extension, `data_logger.async_log_free_event`, dashboard card, `docs/architecture/free-electricity.md`.
-- Octopus auto-detection — not started, still blocked on a live attribute sample of `calendar.octopus_energy_..._greener_nights` from the user's HA (state currently seen as `unavailable`, no session live).
+- Octopus auto-detection — on hold (29/11/2026), not started, still blocked on a live attribute sample of `calendar.octopus_energy_..._greener_nights` from the user's HA (state currently seen as `unavailable`, no session live).
+- On hold decision (29/11/2026): the user is happy entering events manually, which is fully built. Auto-detect would only save typing two times. Also note `greener_nights` is a different Octoplus offer; free-electricity sessions have their own entities in the Octopus Energy integration. Reopen only if the user provides a state/attribute sample from a live session.
 
 ## Scope
 
