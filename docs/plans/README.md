@@ -150,7 +150,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 140. Forecast confidence from the Open-Meteo ensemble, shadow (user request 28/11/2026) | Done, merged (222966bbca79c0e2f83433c1ffca9efde9561a1a, PR #265), released in 2.3.14 | S, ~25k actual |
 | 141. Report every Open-Meteo backfill outcome to the debug stream (user request 28/11/2026) | Done, merged (7b1d9d6d8654fa81b4701be4194f6b965c7fb9b4, PR #267), released in 2.3.15 | XS, ~15-25k |
 | 142. Planner uses the inverter's own low-battery floor (user request 29/11/2026) | Done, merged (5f9cdae8aa9acbff42c92cfddf5c630f47947b93, PR #271) | S, ~35k actual |
-| 143. Planner floor follows the inverter's timer slots (user request 01/12/2026) | In progress | S, ~30k |
+| 143. Planner floor follows the inverter's timer slots (user request 01/12/2026) | Done, merged (808a0558cd9e7334f6d7448d87563a1322c40253, PR #273), released in 2.3.18 | S, ~30k actual |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
 
