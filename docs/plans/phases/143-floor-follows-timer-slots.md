@@ -1,6 +1,6 @@
 # Phase 143: Planner floor follows the inverter's timer slots
 
-Status: Done, merged (808a0558cd9e7334f6d7448d87563a1322c40253, PR #273)
+Status: Done, merged (808a0558cd9e7334f6d7448d87563a1322c40253, PR #273), released in 2.3.18
 
 ## Why
 
