@@ -176,6 +176,13 @@ Catches a night where the Flux 1 charge silently fails (cloud write lost, invert
 - **Stored:** by the 06:20 settings check and the 22:00 floor review, not while a free event holds the slots.
 - **Logged:** the `battery_floor` record adds `low_batt_soc` and `slot_floor_soc`; `floor_key` is `timer_slot` when the slots set the floor.
 
+### Low Batt re-applied to the filler slots (phase 144, 01/12/2026)
+
+- **Why:** the Sunsynk cloud rebuilds all six timer slots from each Flux push and gives the slots between the Flux windows 20%, so a user's 15% never lasted. Seen layout: 02:00 100, 05:00 20, 16:00 85, 16:15 20, 16:20 20, 16:25 20 (the 16:25 slot runs to 02:00).
+- **Re-apply:** `_async_reapply_slot_floor` (opt_monitor) runs after the one-shot post-push drift check and the 2-hourly one. `planning.slot_floor_writes` lowers filler slots (start not a pushed Flux start, not the native hold's slot, SOC above Low Batt and at most 60) to Low Batt (10 to 60). Nothing is written unless the read-back shows the pushed Flux windows, and `_async_write_setting(..., extra=, still_wanted=)` re-checks the fresh read. Off in monitor mode, while a free event holds the slots, or with `slot_floor_live` off (default on).
+- **Reporting:** a `slot_floor` debug line per write; a failure notifies "⚠️ Sunsynk: battery floor NOT re-applied" once a day.
+- **Slot floor fix:** `slot_floor_soc` skips a slot only when it lies wholly inside 16:00-19:00 (phase 143 skipped by start time and missed the overnight 16:25 slot).
+
 ## Plan push retry (14/10/2026)
 
 Phase 32. When the 01:55 (or startup) plan push fails, `_arm_plan_retry` re-pushes the same payload every `PLAN_RETRY_INTERVAL_MINUTES` (10) while `planning.plan_retry_due` holds: the retry lands between 01:30 and 02:40 and fewer than 5 retries have run. A daytime startup failure therefore doesn't retry. The handle is unpersisted; any new plan run cancels it. Each retry stops in monitor mode or while `_slots_held()`. On success it sets `api_ok`/`retrying` on `last_import_plan` (and `nightly_import_plan` when the payload matches), clears `last_error` and notifies "import plan set (retry N)". When the window runs out it notifies "import plan NOT applied". The plan notification says "retrying every 10 min" while a retry is armed. The 02:20 watchdog may also re-push; both pushes are idempotent. Tests: `test_plan_retry_due`.
