@@ -178,6 +178,7 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
         # record. Not persisted: after a restart it re-evaluates (one push a day
         # is re-allowed, harmless — the slot is idempotent).
         self._peak_cover: dict[str, Any] | None = None
+        self._slot_floor_fail_date: str | None = None  # phase 144: one failure notice a day
         self._peak_cover_startup_attempts = 0
         self._no_buy_unsub: Any = None  # phase 135: one-off timer at an earlier no-buy start
         # Phase 100: today's scheduled-callback errors by label, read and reset by the 22:00 health line. Unpersisted: a restart only thins the day's count.
@@ -679,7 +680,8 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
 
     async def _async_write_setting(
         self, key: str, value: Any, write_if: Callable[[float], bool] | None = None,
-        allow_in_monitor: bool = False,
+        allow_in_monitor: bool = False, extra: dict[str, Any] | None = None,
+        still_wanted: Callable[[dict[str, Any]], bool] | None = None,
     ) -> tuple[bool | None, float | None]:
         """Read the inverter settings, change one key, write them all back.
 
@@ -688,6 +690,8 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
         (ok, previous value). Refuses to write when the current value can't be
         read as a number, so there is always something to restore. When
         `write_if(previous)` is False nothing is written: (None, previous).
+        ``extra`` keys are written in the same call (phase 144: several timer-slot floors at once);
+        ``still_wanted(settings)`` False on the fresh read also writes nothing: (None, previous).
         """
         if self._monitor_refuses(allow_in_monitor, f"settings write ({key})"):
             return False, None
@@ -697,7 +701,12 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
             previous = float(settings[key])
             if write_if is not None and not write_if(previous):
                 return None, previous
-            await self.coordinator.api.async_write_settings(serial, {**settings, key: setting_text(value)})
+            if still_wanted is not None and not still_wanted(settings):
+                return None, previous
+            changes = {key: value, **(extra or {})}
+            await self.coordinator.api.async_write_settings(
+                serial, {**settings, **{k: setting_text(v) for k, v in changes.items()}}
+            )
         except Exception as exc:  # pragma: no cover
             _LOGGER.exception("Sunsynk settings write failed (%s)", key)
             self.coordinator.update_state(

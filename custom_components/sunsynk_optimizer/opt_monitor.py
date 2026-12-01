@@ -25,6 +25,8 @@ from .const import (
     CONF_BATTERY_COST_GBP,
     CONF_BATTERY_LIFETIME_KWH,
     CONF_OCTOPUS_IMPORT_COST_SENSOR,
+    CONF_SLOT_FLOOR_LIVE,
+    DEFAULT_SLOT_FLOOR_LIVE,
     GENTLE_CHARGE_SETTING,
 )
 from .data_logger import RECORD_TYPES
@@ -32,6 +34,7 @@ from .flux_helpers import kpi_prices_pence
 from .planning import (
     audit_daily_types,
     effective_floor_soc,
+    slot_floor_writes,
     redact_settings_changes,
     settings_change_text,
     settings_changes,
@@ -339,11 +342,57 @@ class MonitorMixin:
         """One-shot post-push check (phase 31); clears its own handle before running."""
         self._drift_check_unsub = None
         await self._guarded(self.async_run_drift_check, "Inverter drift check")
+        await self._guarded(self._async_reapply_slot_floor, "Slot floor re-apply")
 
     async def _async_periodic_drift_check(self, _now=None) -> None:
         """Recurring DRIFT_CHECK_INTERVAL_HOURS check (phase 129): must not touch the
         one-shot post-push handle, which `_async_drift_check` owns exclusively."""
         await self._guarded(self.async_run_drift_check, "Inverter drift check")
+        await self._guarded(self._async_reapply_slot_floor, "Slot floor re-apply")
+
+    async def _async_reapply_slot_floor(self) -> None:
+        """Phase 144: after a Flux push the cloud resets the filler timer slots to 20%; set them back to Low Batt.
+
+        Runs with the post-push and 2-hourly checks. Skipped when off, in monitor mode or while a free
+        event holds the slots; the native peak-cover hold's slot is left alone. A write (or a failed
+        one) is sent to the debug stream; a failure notifies once a day."""
+        if not self.cfg.get(CONF_SLOT_FLOOR_LIVE, DEFAULT_SLOT_FLOOR_LIVE):
+            return
+        if self.operation_mode == "monitor" or self._slots_held():
+            return
+        settings = await self._async_api_read("Slot floor", self.coordinator.api.async_read_settings, self.inverter_serial)
+        if not isinstance(settings, dict):
+            return
+        today = dt_util.now().date().isoformat()
+        cover = self._peak_cover or {}
+        held = (cover.get("hold_floor") or {}).get("slot") if cover.get("date") == today else None
+        pushed = self.coordinator.state.last_pushed_flux
+        plan = slot_floor_writes(settings, pushed, held)
+        if not plan["writes"]:
+            return
+        (first, value), *rest = plan["writes"].items()
+        result = (await self._async_write_setting(
+            first, value, extra=dict(rest),
+            # A push between the two reads may have rebuilt the slots: write only the same plan.
+            still_wanted=lambda fresh: slot_floor_writes(fresh, pushed, held)["writes"] == plan["writes"],
+        ))[0]
+        if result is None:
+            return
+        ok = result is True
+        target = self._cfg_str(CONF_DATA_REPORT_TARGET)
+        if target:
+            line = {"type": "slot_floor", "date": today, "time": dt_util.now().strftime("%H:%M"),
+                    "low_batt_soc": plan["low_batt_soc"], "writes": plan["writes"], "ok": ok}
+            await self.async_notify_debug("Sunsynk Slot Floor", json.dumps(line), target=target)
+        if ok:
+            self._remember_inverter_floor(effective_floor_soc({**settings, **plan["writes"]})["floor"])
+        elif self._slot_floor_fail_date != today:
+            self._slot_floor_fail_date = today
+            await self.async_notify(
+                "⚠️ Sunsynk: battery floor NOT re-applied",
+                f"Couldn't set the timer slots back to your Low Batt {plan['low_batt_soc']:g}%; "
+                "the battery may stop at 20%. Retried after the next push and every 2 hours.",
+            )
 
     async def _async_read_flux_drift(self) -> list[dict[str, Any]] | None:
         """[] means genuinely checked (nothing expected, or gave up for good); None means this read

@@ -25,6 +25,10 @@ User request (01/12/2026): make the floor follow the slot values.
 - **06:20 settings check and 22:00 floor review:** store `effective_floor_soc(...)["floor"]` via `_remember_inverter_floor`, which now skips while `_slots_held()`.
 - **Logging:** the `battery_floor` record's `battery_floor_soc` is the effective floor; it adds `low_batt_soc` and `slot_floor_soc`, and `floor_key` reads `timer_slot` when the slots set it. The phase 84 saving now counts days that sat on the real floor.
 
+## Correction
+
+Phase 144 changed the 16:00-19:00 rule: a slot is skipped only when it lies wholly inside that window. Skipping by start time missed the 16:25 slot that runs to 02:00.
+
 ## Verification
 
 - `tests/test_battery_floor.py`: slot floor skips charge, 16:00-19:00 and hold slots; unreadable slots give None; the higher setting wins; either part alone is used.

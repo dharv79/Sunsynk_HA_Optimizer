@@ -111,7 +111,8 @@ def test_slot_floor_ignores_charge_peak_and_hold_slots():
 def test_slot_floor_none_when_unreadable_or_no_discharge_slot():
     assert planning.slot_floor_soc(None) is None
     assert planning.slot_floor_soc({"batteryLowCap": "15"}) is None
-    rows = [("00:00", 100, True)] + [("16:00", 20, False)] * 5
+    rows = [("00:00", 100, True), ("05:00", 92, False), ("16:00", 85, False),
+            ("16:15", 70, False), ("17:00", 80, False), ("18:00", 90, False)]
     assert planning.slot_floor_soc(_slots(rows)) is None
 
 
@@ -130,3 +131,44 @@ def test_effective_floor_falls_back_to_either_part():
     assert planning.effective_floor_soc(no_low)["floor"] == 20.0
     assert planning.effective_floor_soc(None) == {"floor": None, "low_batt_soc": None, "slot_floor_soc": None}
     assert planning.planning_floors(planning.effective_floor_soc(_slots(USER_SLOTS))["floor"]) == (20, 25)
+
+
+# Phase 144: the real cloud layout, and re-applying Low Batt to the filler slots after a Flux push.
+
+CLOUD_SLOTS = [("02:00", 100, False), ("05:00", 20, False), ("16:00", 85, False),
+               ("16:15", 20, False), ("16:20", 20, False), ("16:25", 20, False)]
+PUSHED = [{"direction": 1, "startTime": "02:00", "endTime": "05:00", "targetSoc": 100},
+          {"direction": 0, "startTime": "16:00", "endTime": "16:15", "targetSoc": 85}]
+
+
+def test_slot_floor_counts_slot_running_past_peak():
+    rows = [(t, 15 if t == "05:00" else s, g) for t, s, g in CLOUD_SLOTS]
+    assert planning.slot_floor_soc(_slots(rows)) == 20  # 16:25 -> 02:00 is the overnight slot
+    rows = [(t, 15 if s == 20 else s, g) for t, s, g in CLOUD_SLOTS]
+    assert planning.slot_floor_soc(_slots(rows)) == 15
+
+
+def test_slot_floor_writes_lower_filler_slots_to_low_batt():
+    out = planning.slot_floor_writes(_slots(CLOUD_SLOTS), PUSHED)
+    assert out == {"reason": "ok", "low_batt_soc": 15.0, "writes": {"cap2": 15, "cap4": 15, "cap5": 15, "cap6": 15}}
+    assert planning.slot_floor_writes(_slots(CLOUD_SLOTS), PUSHED, held_slot=2)["writes"] == {"cap4": 15, "cap5": 15, "cap6": 15}
+
+
+def test_slot_floor_writes_leaves_low_raised_and_flux_slots():
+    rows = [("02:00", 100, False), ("05:00", 15, False), ("16:00", 40, False),
+            ("16:15", 10, False), ("16:20", 70, False), ("16:25", 20, False)]
+    pushed = [PUSHED[0], {"startTime": "16:00", "endTime": "16:15", "targetSoc": 40}]
+    assert planning.slot_floor_writes(_slots(rows), pushed)["writes"] == {"cap6": 15}
+    done = [(t, 15 if s == 20 else s, g) for t, s, g in CLOUD_SLOTS]
+    assert planning.slot_floor_writes(_slots(done), PUSHED) == {"reason": "ok", "low_batt_soc": 15.0, "writes": {}}
+
+
+def test_slot_floor_writes_nothing_without_safe_inputs():
+    settings = _slots(CLOUD_SLOTS)
+    assert planning.slot_floor_writes(settings, [])["reason"] == "no_push"
+    assert planning.slot_floor_writes(settings, None)["writes"] == {}
+    stale = [PUSHED[0], {"startTime": "13:30", "endTime": "16:00", "targetSoc": 76}]
+    assert planning.slot_floor_writes(settings, stale) == {"reason": "not_applied", "low_batt_soc": 15.0, "writes": {}}
+    for low in ("bad", "5", "70"):
+        assert planning.slot_floor_writes(dict(settings, batteryLowCap=low), PUSHED)["reason"] == "no_low_batt"
+    assert planning.slot_floor_writes({"batteryLowCap": "15"}, PUSHED)["reason"] == "no_slots"

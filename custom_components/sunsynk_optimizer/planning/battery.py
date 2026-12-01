@@ -125,26 +125,74 @@ SLOT_FLOOR_SKIP_FROM_MINUTES = TOU_PEAK_FROM_MINUTES  # 16:00-19:00 slots belong
 SLOT_FLOOR_SKIP_TO_MINUTES = TOU_PEAK_TO_MINUTES  # peak cover / export / trims, not the user's floor
 
 
+def _slot_spans(slots: list[dict[str, Any]]) -> list[tuple[int, int]] | None:
+    """(start minute, length in minutes) per slot; each runs to the next slot's start, the last wraps."""
+    starts = [hhmm_to_minutes(str(s.get("time") or "")) for s in slots]
+    if any(m is None for m in starts):
+        return None
+    return [(m, (starts[(i + 1) % len(starts)] - m) % 1440 or 1440) for i, m in enumerate(starts)]
+
+
+def _inside_peak(start: int, span: int) -> bool:
+    """Whole slot inside 16:00-19:00 (phase 144: a slot that starts at 16:25 but runs to 02:00 is not)."""
+    return SLOT_FLOOR_SKIP_FROM_MINUTES <= start and start + span <= SLOT_FLOOR_SKIP_TO_MINUTES
+
+
 def slot_floor_soc(settings: Any) -> int | None:
     """Highest SOC the battery is held at by the inverter's discharge timer slots (phase 143); None if unknown.
 
-    Counts slots with grid charge off that start outside 16:00-19:00 and whose SOC is at most
-    FLOOR_MAX_SOC. Grid-charge slots hold a charge target, 16:00-19:00 slots are the optimiser's own,
-    and a higher SOC is a temporary hold or free-event slot, not a floor. Unreadable slots -> None.
+    Counts slots with grid charge off, not wholly inside 16:00-19:00, whose SOC is at most
+    FLOOR_MAX_SOC. Grid-charge slots hold a charge target, slots wholly inside 16:00-19:00 are the
+    optimiser's own, and a higher SOC is a charge, hold or free-event slot, not a floor. Unreadable -> None.
     """
     slots = tou_slots_from_settings(settings)
-    if not slots:
+    spans = _slot_spans(slots) if slots else None
+    if not slots or not spans:
         return None
-    caps = []
-    for slot in slots:
-        minute = hhmm_to_minutes(slot["time"])
-        if slot["grid_charge"] or minute is None:
-            continue
-        if SLOT_FLOOR_SKIP_FROM_MINUTES <= minute < SLOT_FLOOR_SKIP_TO_MINUTES:
-            continue
-        if 0 <= slot["soc"] <= FLOOR_MAX_SOC:
-            caps.append(slot["soc"])
+    caps = [
+        slot["soc"] for slot, (start, span) in zip(slots, spans)
+        if not slot["grid_charge"] and not _inside_peak(start, span) and 0 <= slot["soc"] <= FLOOR_MAX_SOC
+    ]
     return max(caps) if caps else None
+
+
+def slot_floor_writes(settings: Any, pushed_flux: Any, held_slot: int | None = None) -> dict[str, Any]:
+    """Filler timer slots to set back to Low Batt after a Flux push (phase 144).
+
+    The cloud rebuilds all six slots from each Flux push and gives the slots between the Flux
+    windows its own 20%. Returns {"reason", "low_batt_soc", "writes": {"capN": low_batt}}; writes is
+    empty unless reason is "ok". Nothing is written when Low Batt is unknown or outside
+    FLOOR_MIN_SOC..FLOOR_MAX_SOC, the slots are unreadable, no push is known, or the slots don't
+    show the pushed Flux windows yet (a stale read written back would undo the push). Only filler
+    slots (start not a pushed Flux start, not the native hold's slot) with SOC above Low Batt and at
+    most FLOOR_MAX_SOC are lowered; a lower or user-raised slot is left alone.
+    """
+    low = battery_floor_soc(settings)[0]
+    out: dict[str, Any] = {"reason": "ok", "low_batt_soc": low, "writes": {}}
+    if low is None or not FLOOR_MIN_SOC <= low <= FLOOR_MAX_SOC:
+        return {**out, "reason": "no_low_batt"}
+    slots = tou_slots_from_settings(settings)
+    if not slots:
+        return {**out, "reason": "no_slots"}
+    rows = [r for r in (pushed_flux or []) if isinstance(r, dict)]
+    flux_starts = set()
+    for row in rows:
+        minute = hhmm_to_minutes(str(row.get("startTime") or ""))
+        if minute is None or not _is_number(row.get("targetSoc")):
+            continue
+        target = int(round(float(row["targetSoc"])))
+        if not any(hhmm_to_minutes(s["time"]) == minute and s["soc"] == target for s in slots):
+            return {**out, "reason": "not_applied"}
+        flux_starts.add(minute)
+    if not flux_starts:
+        return {**out, "reason": "no_push"}
+    writes = {}
+    for n, slot in enumerate(slots, start=1):
+        if hhmm_to_minutes(slot["time"]) in flux_starts or n == held_slot:
+            continue
+        if low < slot["soc"] <= FLOOR_MAX_SOC:
+            writes[f"cap{n}"] = int(round(low))
+    return {**out, "writes": writes}
 
 
 def effective_floor_soc(settings: Any) -> dict[str, Any]:
