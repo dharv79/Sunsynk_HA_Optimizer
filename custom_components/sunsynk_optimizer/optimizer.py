@@ -179,6 +179,7 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
         # is re-allowed, harmless — the slot is idempotent).
         self._peak_cover: dict[str, Any] | None = None
         self._slot_floor_fail_date: str | None = None  # phase 144: one failure notice a day
+        self._slot_floor_failed_key: str | None = None  # phase 145: (date, Flux layout) a write didn't stick for
         self._peak_cover_startup_attempts = 0
         self._no_buy_unsub: Any = None  # phase 135: one-off timer at an earlier no-buy start
         # Phase 100: today's scheduled-callback errors by label, read and reset by the 22:00 health line. Unpersisted: a restart only thins the day's count.

@@ -736,3 +736,4 @@ effective_floor_soc
 SLOT_FLOOR_SKIP_FROM_MINUTES
 SLOT_FLOOR_SKIP_TO_MINUTES
 slot_floor_writes
+slot_floor_readback

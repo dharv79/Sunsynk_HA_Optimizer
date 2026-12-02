@@ -34,6 +34,7 @@ from .flux_helpers import kpi_prices_pence
 from .planning import (
     audit_daily_types,
     effective_floor_soc,
+    slot_floor_readback,
     slot_floor_writes,
     redact_settings_changes,
     settings_change_text,
@@ -353,20 +354,25 @@ class MonitorMixin:
     async def _async_reapply_slot_floor(self) -> None:
         """Phase 144: after a Flux push the cloud resets the filler timer slots to 20%; set them back to Low Batt.
 
-        Runs with the post-push and 2-hourly checks. Skipped when off, in monitor mode or while a free
-        event holds the slots; the native peak-cover hold's slot is left alone. A write (or a failed
-        one) is sent to the debug stream; a failure notifies once a day."""
+        Runs with the post-push and 2-hourly checks, behind slot_floor_live (default off). Skipped in
+        monitor mode or while a free event holds the slots; the native peak-cover hold's slot is left alone.
+        Phase 145: a write only counts once it reads back. One that doesn't is not retried for the same
+        Flux layout that day (each write re-arms the drift check, so a retry would loop every 10 minutes),
+        and notifies once a day. Each attempt sends a `slot_floor` line to the debug stream."""
         if not self.cfg.get(CONF_SLOT_FLOOR_LIVE, DEFAULT_SLOT_FLOOR_LIVE):
             return
         if self.operation_mode == "monitor" or self._slots_held():
             return
+        today = dt_util.now().date().isoformat()
+        pushed = self.coordinator.state.last_pushed_flux
+        attempt_key = json.dumps([today, pushed], sort_keys=True, default=str)
+        if attempt_key == self._slot_floor_failed_key:
+            return
         settings = await self._async_api_read("Slot floor", self.coordinator.api.async_read_settings, self.inverter_serial)
         if not isinstance(settings, dict):
             return
-        today = dt_util.now().date().isoformat()
         cover = self._peak_cover or {}
         held = (cover.get("hold_floor") or {}).get("slot") if cover.get("date") == today else None
-        pushed = self.coordinator.state.last_pushed_flux
         plan = slot_floor_writes(settings, pushed, held)
         if not plan["writes"]:
             return
@@ -378,20 +384,27 @@ class MonitorMixin:
         ))[0]
         if result is None:
             return
-        ok = result is True
+        after = None
+        if result is True:
+            after = await self._async_api_read("Slot floor read-back", self.coordinator.api.async_read_settings, self.inverter_serial)
+        readback = slot_floor_readback(after, plan["writes"])
+        applied = bool(readback and readback["applied"])
         target = self._cfg_str(CONF_DATA_REPORT_TARGET)
         if target:
             line = {"type": "slot_floor", "date": today, "time": dt_util.now().strftime("%H:%M"),
-                    "low_batt_soc": plan["low_batt_soc"], "writes": plan["writes"], "ok": ok}
+                    "low_batt_soc": plan["low_batt_soc"], "writes": plan["writes"], "ok": result is True,
+                    "applied": applied, "readback": (readback or {}).get("caps")}
             await self.async_notify_debug("Sunsynk Slot Floor", json.dumps(line), target=target)
-        if ok:
-            self._remember_inverter_floor(effective_floor_soc({**settings, **plan["writes"]})["floor"])
-        elif self._slot_floor_fail_date != today:
+        if applied:
+            self._remember_inverter_floor(effective_floor_soc(after)["floor"])
+            return
+        self._slot_floor_failed_key = attempt_key
+        if self._slot_floor_fail_date != today:
             self._slot_floor_fail_date = today
             await self.async_notify(
-                "⚠️ Sunsynk: battery floor NOT re-applied",
-                f"Couldn't set the timer slots back to your Low Batt {plan['low_batt_soc']:g}%; "
-                "the battery may stop at 20%. Retried after the next push and every 2 hours.",
+                "⚠️ Sunsynk: battery floor NOT applied",
+                f"The timer slots didn't change to your Low Batt {plan['low_batt_soc']:g}% (the Sunsynk cloud kept them); "
+                "the battery stops at the slot value. Not retried until the Flux plan changes or tomorrow.",
             )
 
     async def _async_read_flux_drift(self) -> list[dict[str, Any]] | None:
