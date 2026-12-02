@@ -18,6 +18,7 @@ from .core import (
     BATTERY_BOTTOM_SOC,
     BATTERY_LOW_SOC,
     CHARGE_EFFICIENCY,
+    _as_float,
     _is_number,
     _median,
     _snap,
@@ -193,6 +194,18 @@ def slot_floor_writes(settings: Any, pushed_flux: Any, held_slot: int | None = N
         if low < slot["soc"] <= FLOOR_MAX_SOC:
             writes[f"cap{n}"] = int(round(low))
     return {**out, "writes": writes}
+
+
+def slot_floor_readback(settings: Any, writes: dict[str, Any]) -> dict[str, Any] | None:
+    """Phase 145: what the written ``capN`` keys read back as; None when the read failed.
+
+    {"applied": all match, "caps": {"capN": value read}}. The cloud accepted every phase 144 write
+    yet kept 20%, so a write only counts once it reads back."""
+    if not isinstance(settings, dict):
+        return None
+    caps = {k: _as_float(settings.get(k)) for k in writes}
+    applied = all(v is not None and int(round(v)) == int(round(float(writes[k]))) for k, v in caps.items())
+    return {"applied": applied, "caps": {k: (None if v is None else int(round(v))) for k, v in caps.items()}}
 
 
 def effective_floor_soc(settings: Any) -> dict[str, Any]:

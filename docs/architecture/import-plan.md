@@ -183,6 +183,11 @@ Catches a night where the Flux 1 charge silently fails (cloud write lost, invert
 - **Reporting:** a `slot_floor` debug line per write; a failure notifies "⚠️ Sunsynk: battery floor NOT re-applied" once a day.
 - **Slot floor fix:** `slot_floor_soc` skips a slot only when it lies wholly inside 16:00-19:00 (phase 143 skipped by start time and missed the overnight 16:25 slot).
 
+### Slot-floor write read-back (phase 145, 02/12/2026)
+
+- **Finding:** live on 02/12 every write returned code 0 but the slots still read 20% and the battery stopped at 20%: the cloud discards it. Each write re-armed the drift check, so it looped every 10 minutes (873 API calls), and the floor was stored as 15 after each write, so the plan used 15.
+- **Now:** a write counts only when `planning.slot_floor_readback` confirms the caps; the floor is stored only from that read. A write that doesn't stick is not retried for the same Flux layout that day, and notifies "⚠️ Sunsynk: battery floor NOT applied" once a day. `slot_floor_live` defaults off. The `slot_floor` line adds `applied` and `readback`.
+
 ## Plan push retry (14/10/2026)
 
 Phase 32. When the 01:55 (or startup) plan push fails, `_arm_plan_retry` re-pushes the same payload every `PLAN_RETRY_INTERVAL_MINUTES` (10) while `planning.plan_retry_due` holds: the retry lands between 01:30 and 02:40 and fewer than 5 retries have run. A daytime startup failure therefore doesn't retry. The handle is unpersisted; any new plan run cancels it. Each retry stops in monitor mode or while `_slots_held()`. On success it sets `api_ok`/`retrying` on `last_import_plan` (and `nightly_import_plan` when the payload matches), clears `last_error` and notifies "import plan set (retry N)". When the window runs out it notifies "import plan NOT applied". The plan notification says "retrying every 10 min" while a retry is armed. The 02:20 watchdog may also re-push; both pushes are idempotent. Tests: `test_plan_retry_due`.

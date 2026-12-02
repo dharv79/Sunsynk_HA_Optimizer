@@ -172,3 +172,21 @@ def test_slot_floor_writes_nothing_without_safe_inputs():
     for low in ("bad", "5", "70"):
         assert planning.slot_floor_writes(dict(settings, batteryLowCap=low), PUSHED)["reason"] == "no_low_batt"
     assert planning.slot_floor_writes({"batteryLowCap": "15"}, PUSHED)["reason"] == "no_slots"
+
+
+# Phase 145: a slot-floor write only counts once it reads back (the cloud accepted writes but kept 20%).
+
+
+def test_slot_floor_readback_detects_discarded_write():
+    writes = {"cap2": 15, "cap4": 15}
+    kept = planning.slot_floor_readback(_slots(CLOUD_SLOTS), writes)
+    assert kept == {"applied": False, "caps": {"cap2": 20, "cap4": 20}}
+    done = [(t, 15 if s == 20 else s, g) for t, s, g in CLOUD_SLOTS]
+    assert planning.slot_floor_readback(_slots(done), writes) == {"applied": True, "caps": {"cap2": 15, "cap4": 15}}
+    assert planning.slot_floor_readback(None, writes) is None
+    assert planning.slot_floor_readback({"cap2": "15"}, writes)["applied"] is False
+
+
+def test_slot_floor_live_defaults_off():
+    import sys
+    assert sys.modules["sunsynk_optimizer.const"].DEFAULT_SLOT_FLOOR_LIVE is False
