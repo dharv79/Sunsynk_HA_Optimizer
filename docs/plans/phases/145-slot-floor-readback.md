@@ -1,6 +1,6 @@
 # Phase 145: Slot-floor re-apply must read back, and stops looping
 
-Status: In progress
+Status: Done, merged (19be2d253ce337015c5f7bb44f9fd9a078442c69, PR #277)
 
 ## Why
 
