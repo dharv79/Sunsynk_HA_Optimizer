@@ -1,6 +1,6 @@
 # Phase 137: Use the Open-Meteo forecast live once it wins
 
-Status: In progress
+Status: Done, merged (dbcd606cce71055fa165a6b68046ac789f882526, PR #279)
 
 ## Why
 
