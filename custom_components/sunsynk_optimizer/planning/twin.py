@@ -83,7 +83,9 @@ def twin_slots(snapshots: dict[str, dict[str, Any]], capacity_kwh: float) -> lis
 
 def twin_target(plan: dict[str, Any], params: dict[str, float]) -> int | None:
     """The overnight target the real planner picks from a logged import_plan, with the twin's knobs applied."""
-    forecasts = [plan.get(k) for k in ("solar_forecast_kwh", "raw_forecast_kwh")]
+    # Phase 137: an Open-Meteo night replays the forecast that drove it.
+    used = "planning_forecast_kwh" if plan.get("planning_forecast_kwh") is not None else "solar_forecast_kwh"
+    forecasts = [plan.get(k) for k in (used, "raw_forecast_kwh")]
     forecasts = [float(f) for f in forecasts if _is_number(f)]
     load = plan.get("avg_consumption_kw")
     if not forecasts or not _is_number(load):

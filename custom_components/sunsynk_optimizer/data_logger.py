@@ -110,6 +110,8 @@ _IMPORT_PLAN_FIELDS = (
     "full_charge_due",
     "full_charge_skip_would",
     "solar_forecast_kwh",
+    "forecast_source",
+    "planning_forecast_kwh",
     "forecast_band",
     "target_soc",
     "target_soc_reason",

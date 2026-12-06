@@ -147,7 +147,7 @@ def test_backfill_runs_once_at_startup_and_on_the_button():
 
 
 def test_live_forecast_learns_from_the_backfill():
-    src = _function_source(PKG / "opt_shadow.py", "_async_open_meteo_shadow")
+    src = _function_source(PKG / "opt_shadow.py", "_async_om_predict")
     assert "async_load_om_backfill" in src and "om_split_backfill" in src
 
 

@@ -21,6 +21,8 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 from .const import (
     INTEGRATION_VERSION,
+    CONF_OPEN_METEO_LIVE,
+    DEFAULT_OPEN_METEO_LIVE,
     CONF_CHARGE_RATE,
     CONF_IMPORT_FEEDBACK_LIVE,
     CONF_BATTERY_COST_GBP,
@@ -124,6 +126,8 @@ from .planning import (
     DEFAULT_FLUX2_SLOT,
     weighted_forecast_correction,
     window_grid_kwh,
+    select_solar_forecast,
+    FORECAST_SOURCE_OPEN_METEO,
 )
 from .opt_common import (
     _watchdog_rate_kw,
@@ -259,22 +263,30 @@ class OvernightMixin:
             return
         cfg = self.cfg
         sensor_id = str(cfg.get(CONF_TOMORROW_FORECAST_SENSOR, DEFAULT_TOMORROW_FORECAST_SENSOR) or "").strip()
-        if not sensor_id:
+        om_live = bool(cfg.get(CONF_OPEN_METEO_LIVE, DEFAULT_OPEN_METEO_LIVE))
+        if not sensor_id and not om_live:
             return
-        tomorrow = (dt_util.now() + timedelta(days=1)).strftime("%A")
+        tomorrow_date = (dt_util.now() + timedelta(days=1)).date()
+        tomorrow = tomorrow_date.strftime("%A")
         chosen = self.selected_full_charge_day
         if tomorrow not in FULL_CHARGE_DAY_OPTIONS or chosen not in FULL_CHARGE_DAY_OPTIONS:
             return
         if FULL_CHARGE_DAY_OPTIONS.index(chosen) <= FULL_CHARGE_DAY_OPTIONS.index(tomorrow):
             return  # chosen day is tomorrow or already passed — nothing to move
 
-        raw_kwh = self._essential_state(sensor_id)
-        tomorrow_kwh: float | None = None
+        raw_kwh = self._essential_state(sensor_id) if sensor_id else None
+        fs_kwh: float | None = None
         if raw_kwh is not None:
             paired_days = await self.data_logger.async_load_paired_days(days=30)
-            correction = self.data_logger.compute_forecast_correction(paired_days)
-            # Pessimistic of raw vs corrected, as for low-solar decisions.
-            tomorrow_kwh = round(min(raw_kwh, raw_kwh * correction), 2)
+            fs_kwh = raw_kwh * self.data_logger.compute_forecast_correction(paired_days)
+        om_pred: dict[str, Any] = {}
+        if om_live:
+            try:
+                om_pred = ((await self._async_om_predict(tomorrow_date)) or {}).get("pred") or {}
+            except Exception as exc:  # noqa: BLE001 - Forecast.Solar takes over
+                _LOGGER.warning("Open-Meteo forecast for tomorrow failed: %s", exc)
+        # Pessimistic of raw vs the forecast used, as for low-solar decisions (phase 137: Open-Meteo when live).
+        tomorrow_kwh = select_solar_forecast(om_live, om_pred.get("kwh"), om_pred.get("basis"), raw_kwh, fs_kwh)["low_kwh"]
 
         battery_capacity_kwh = self._capacity_kwh(cfg)
         avg_consumption_kw = self._regime_load_kw(cfg, bool(self.coordinator.state.away_mode))
@@ -625,27 +637,47 @@ class OvernightMixin:
         # value; don't apply the correction factor a second time on top of values
         # that may already have been corrected by the prior plan run.
         applied_correction = 1.0 if forecast_fallback else forecast_correction
+        # Forecast.Solar corrected. Stays in solar_forecast_kwh even when Open-Meteo drives: the
+        # correction learns from it (data_logger.compute_forecast_correction) and the scorecard
+        # compares Open-Meteo against it.
         solar_forecast_kwh = round(raw_forecast_kwh * applied_correction, 2)
-        band = forecast_band(solar_forecast_kwh)
+        fs_band = forecast_band(solar_forecast_kwh)
         # Shadow only (phase 20): logged beside the live factor, not applied.
-        weighted_correction, weighted_basis = weighted_forecast_correction(paired_days, now.date(), band)
-        # Low-solar decisions key on the PESSIMISTIC of raw vs corrected. The
-        # learned correction is derived mostly from good days; on a genuinely bad
-        # day the raw forecast is already right, and multiplying it above the
-        # threshold would skip the max-import override and leave the battery
-        # short. If either forecast says a bad day, believe it.
-        low_solar_forecast_kwh = min(raw_forecast_kwh, solar_forecast_kwh)
+        weighted_correction, weighted_basis = weighted_forecast_correction(paired_days, now.date(), fs_band)
+        # Phase 136/137: Open-Meteo through the learned sun and shading model; drives when live.
+        try:
+            om_fields, om_record = await self._async_open_meteo_shadow(now, avg_consumption_kw)
+        except Exception as exc:  # noqa: BLE001 - must never stop the plan; Forecast.Solar takes over
+            _LOGGER.warning("Open-Meteo forecast failed: %s", exc)
+            om_fields, om_record = {"om_basis": "unavailable"}, None
+        # Low-solar decisions key on the PESSIMISTIC of raw vs the forecast used (rule 8). The
+        # learned correction is derived mostly from good days; on a genuinely bad day the raw
+        # forecast is already right, and lifting it above the threshold would skip the
+        # max-import override and leave the battery short. If either says a bad day, believe it.
+        chosen = select_solar_forecast(
+            bool(cfg.get(CONF_OPEN_METEO_LIVE, DEFAULT_OPEN_METEO_LIVE)), om_fields.get("om_forecast_kwh"),
+            om_fields.get("om_basis"), raw_forecast_kwh, solar_forecast_kwh,
+        )
+        om_live = chosen["source"] == FORECAST_SOURCE_OPEN_METEO
+        planning_forecast_kwh = chosen["kwh"]
+        band = forecast_band(planning_forecast_kwh)
+        low_solar_forecast_kwh = chosen["low_kwh"]
         low_solar = low_solar_forecast_kwh < LOW_SOLAR_THRESHOLD_KWH
 
-        # Solar start = sunrise + configured offset. 05:00 is used as the
-        # worst-case charge window end to avoid circularity.
+        # Solar start = when Open-Meteo's hourly forecast first covers the house load (live), else
+        # sunrise + configured offset. 05:00 is used as the worst-case charge window end to avoid circularity.
         solar_start_time: str | None = None
         hours_to_solar: float | None = None
+        solar_start_dt = None
+        om_start = om_fields.get("om_solar_start") if om_live else None
         sun = self._sun_times()
-        if sun is not None and sun[0] is not None:
+        if om_start:
+            solar_start_dt = now.replace(hour=int(om_start[:2]), minute=int(om_start[3:5]), second=0, microsecond=0)
+        elif sun is not None and sun[0] is not None:
             solar_start_dt = sun[0] + timedelta(
                 hours=float(cfg.get(CONF_SOLAR_START_OFFSET_HOURS, DEFAULT_SOLAR_START_OFFSET_HOURS))
             )
+        if solar_start_dt is not None:
             solar_start_time = solar_start_dt.strftime("%H:%M")
             hours_to_solar = max(0.0, solar_start_dt.hour + solar_start_dt.minute / 60.0 - 5.0)
 
@@ -664,8 +696,8 @@ class OvernightMixin:
             hours_to_solar=hours_to_solar,
             avg_consumption_kw=avg_consumption_kw,
             battery_capacity_kwh=battery_capacity_kwh,
-            hourly_forecast_kwh=self._get_hourly_forecast_kwh(),
-            hourly_correction=applied_correction,
+            hourly_forecast_kwh=om_fields.get("om_hourly") if om_live else self._get_hourly_forecast_kwh(),
+            hourly_correction=1.0 if om_live else applied_correction,
             # Ramp safety net built from the RAW (pessimistic) daily forecast.
             synthetic_profile=self._synthetic_hourly_forecast(raw_forecast_kwh),
             bottom_soc=bottom_soc,
@@ -691,15 +723,9 @@ class OvernightMixin:
             target_soc = apply_soc_adjustments(target_soc, overnight_drain_adjustment, nudge, bottom_soc, low_soc)
         # Phase 64/70/82 (shadow): see _async_shadow_forecast_fields.
         shadow_forecast_fields = await self._async_shadow_forecast_fields(
-            decision, forecast_fallback, paired_days, now.date(), band, avg_consumption_kw, battery_capacity_kwh,
+            decision, forecast_fallback, paired_days, now.date(), fs_band, avg_consumption_kw, battery_capacity_kwh,
             overnight_drain_adjustment, feedback_adj if feedback_live else soc_adjustment, raw_forecast_kwh, now.month,
         )
-        # Phase 136 (shadow): Open-Meteo forecast through the learned sun and shading model.
-        try:
-            om_fields, om_record = await self._async_open_meteo_shadow(now, avg_consumption_kw)
-        except Exception as exc:  # noqa: BLE001 - shadow only, must never stop the plan
-            _LOGGER.warning("Open-Meteo shadow forecast failed: %s", exc)
-            om_fields, om_record = {"om_basis": "unavailable"}, None
         # A free event later today should start at its floor: buy only that plus the load until then.
         uncapped_target_soc = target_soc
         free_event = self.coordinator.state.free_event
@@ -757,6 +783,8 @@ class OvernightMixin:
             "full_charge_due": full_due,
             "full_charge_skip_would": skip_would,
             "solar_forecast_kwh": solar_forecast_kwh,
+            "forecast_source": chosen["source"],
+            "planning_forecast_kwh": planning_forecast_kwh,
             "low_solar_forecast_kwh": round(low_solar_forecast_kwh, 2),
             "forecast_band": band,
             "solar_start_time": solar_start_time,
@@ -967,6 +995,12 @@ class OvernightMixin:
             if correction != 1.0 and not fallback else ""
         )
         fallback_note = " (using yesterday's forecast — sensor unavailable)" if fallback else ""
+        forecast_kwh = plan["solar_forecast_kwh"]
+        if plan.get("forecast_source") == FORECAST_SOURCE_OPEN_METEO and plan.get("planning_forecast_kwh") is not None:
+            # Phase 137: Open-Meteo drove the plan; Forecast.Solar shown alongside as the fallback.
+            forecast_note = f" (Open-Meteo; Forecast.Solar {round(forecast_kwh, 1)} kWh)"
+            fallback_note = ""
+            forecast_kwh = plan["planning_forecast_kwh"]
         adjustment_parts = []
         if plan["overnight_drain_adjustment"]:
             adjustment_parts.append(f"drain +{plan['overnight_drain_adjustment']}%")
@@ -1001,7 +1035,7 @@ class OvernightMixin:
             (
                 f"Today: {plan['today']}{full_day_note}{away_note}. "
                 f"SOC: {round(plan['soc'], 1)}%. "
-                f"Solar forecast: {round(plan['solar_forecast_kwh'], 1)} kWh{forecast_note}{fallback_note}. "
+                f"Solar forecast: {round(forecast_kwh, 1)} kWh{forecast_note}{fallback_note}. "
                 f"Import: 02:00 → {plan['flux1_end']} target {plan['target_soc']}%{adjustment_note}. "
                 f"Season: {season}.{fallback_logic_note}{api_note}"
                 + (f"\nWhy: {' '.join(explain_plan(plan))}" if explain_plan(plan) else "")
