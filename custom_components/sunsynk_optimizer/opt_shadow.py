@@ -313,10 +313,11 @@ class ShadowMixin:
         await self.data_logger.async_log_dynamic_tariff(**record)
         self.coordinator.update_state(touch=False, dynamic_tariff=record)
 
-    async def _async_open_meteo_shadow(self, now, load_kw: float | None) -> tuple[dict[str, Any], dict[str, Any] | None]:
-        """Phase 136 (shadow): today's Open-Meteo solar forecast through the learned sun and shading
-        model. Returns (plan fields, om_forecast record fields). No panel config = ({}, None); a failed
-        fetch = fields with om_basis "unavailable". Read-only: it never feeds the target."""
+    async def _async_om_predict(self, day) -> dict[str, Any] | None:
+        """Open-Meteo forecast for ``day`` (today or tomorrow) through the learned sun and shading model.
+
+        None with no panel config or location; {} when the fetch fails; else
+        {"pred", "ref", "cloud", "model", "strings", "session", "lat", "lon", "tz"}."""
         cfg = self.cfg
         strings = om_strings(
             cfg.get(CONF_PV_KWP), cfg.get(CONF_PV_TILT), cfg.get(CONF_PV_AZIMUTH), cfg.get(CONF_PV2_TILT),
@@ -324,23 +325,19 @@ class ShadowMixin:
         )
         lat, lon = self.hass.config.latitude, self.hass.config.longitude
         if not strings or lat is None or lon is None:
-            return {}, None
-        unavailable = {
-            "om_forecast_kwh": None, "om_basis": "unavailable", "om_solar_start": None, "om_days": None,
-            "om_cloud_pct": None,
-        }
+            return None
         session = async_get_clientsession(self.hass)
         responses = []
         for i, (tilt, azimuth, _kwp) in enumerate(strings):
             response = await async_fetch_tilted(session, lat, lon, tilt, compass_to_open_meteo(azimuth), cloud=i == 0)
             if response is None or (i and response["time"] != responses[0]["time"]):
-                return unavailable, None
+                return {}
             responses.append(response)
-        tz, day = dt_util.DEFAULT_TIME_ZONE, now.date()
+        tz = dt_util.DEFAULT_TIME_ZONE
         times = responses[0]["time"]
         ref = om_reference_hours(times, [r["gti"] for r in responses], [s[2] for s in strings], day, tz)
         if not ref:
-            return unavailable, None
+            return {}
         cloud = om_cloud_hours(times, responses[0].get("cloud") or [], day, tz)
         records = await self.data_logger.async_load_records(OM_HISTORY_DAYS + 1)
         hours = om_training_hours(
@@ -350,12 +347,32 @@ class ShadowMixin:
         backfill = (await self.data_logger.async_load_om_backfill()).get("hours") or []
         window, older = om_split_backfill(backfill, {h["date"] for h in hours}, day)  # phase 138
         model = om_learn([*hours, *window], older)
-        pred = om_predict(ref, cloud, model, lat, lon, day, tz)
+        return {
+            "pred": om_predict(ref, cloud, model, lat, lon, day, tz), "ref": ref, "cloud": cloud, "model": model,
+            "strings": strings, "session": session, "lat": lat, "lon": lon, "tz": tz,
+        }
+
+    async def _async_open_meteo_shadow(self, now, load_kw: float | None) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """Phase 136: today's Open-Meteo solar forecast. Returns (plan fields, om_forecast record fields).
+        No panel config = ({}, None); a failed fetch = fields with om_basis "unavailable". The fields
+        carry ``om_hourly`` (state only, not logged) for phase 137, which uses them when live."""
+        day = now.date()
+        om = await self._async_om_predict(day)
+        if om is None:
+            return {}, None
+        if not om:
+            return {
+                "om_forecast_kwh": None, "om_basis": "unavailable", "om_solar_start": None, "om_days": None,
+                "om_cloud_pct": None,
+            }, None
+        pred, ref, cloud, model, strings = om["pred"], om["ref"], om["cloud"], om["model"], om["strings"]
+        session, lat, lon, tz = om["session"], om["lat"], om["lon"], om["tz"]
         daylight = [cloud[h] for h in ref if ref[h] > 0 and h in cloud]
         fields = {
             "om_forecast_kwh": pred["kwh"], "om_basis": pred["basis"],
             "om_solar_start": om_solar_start(pred["hourly"], load_kw), "om_days": model["days"],
             "om_cloud_pct": round(sum(daylight) / len(daylight), 1) if daylight else None,
+            "om_hourly": {h: kwh for h, kwh in sorted(pred["hourly"].items()) if kwh > 0},
         }
         fields.update(await self._async_om_ensemble(session, strings, lat, lon, day, tz, pred["kwh"]))  # phase 140
         record = {

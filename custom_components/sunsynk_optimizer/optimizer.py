@@ -48,6 +48,8 @@ from .const import (
     CONF_OPERATION_MODE,
     CONF_PLANT_ID,
     CONF_SOLAR_FORECAST_SENSOR,
+    CONF_OPEN_METEO_LIVE,
+    DEFAULT_OPEN_METEO_LIVE,
     DEFAULT_BATTERY_CAPACITY,
     DEFAULT_OPERATION_MODE,
     FULL_CHARGE_DAY_OPTIONS,
@@ -59,6 +61,7 @@ from .flux_helpers import (
     merge_entry_data,
 )
 from .planning import (
+    om_hourly_for_today,
     carry_plan_flux1,
     error_resolved,
     reset_refusal,
@@ -388,8 +391,18 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
         """Configured battery capacity (kWh), floored so it never divides by zero."""
         return max(0.1, float((cfg if cfg is not None else self.cfg).get(CONF_BATTERY_CAPACITY, DEFAULT_BATTERY_CAPACITY)))
 
+    def _om_hourly_today(self, cfg: dict[str, Any], now: datetime) -> dict[int, float] | None:
+        """Phase 137: today's Open-Meteo hourly forecast when live and tonight's plan used it, else None."""
+        if not cfg.get(CONF_OPEN_METEO_LIVE, DEFAULT_OPEN_METEO_LIVE):
+            return None
+        return om_hourly_for_today(self.coordinator.state.last_import_plan, now.date().isoformat())
+
     def _hourly_or_synthetic_forecast(self, cfg: dict[str, Any], now: datetime) -> dict[int, float] | None:
-        """The hourly forecast sensor, else a sine profile from the raw daily forecast."""
+        """Open-Meteo's hourly forecast when live (phase 137), else the hourly forecast sensor, else a
+        sine profile from the raw daily forecast."""
+        om_hourly = self._om_hourly_today(cfg, now)
+        if om_hourly is not None:
+            return om_hourly
         hourly = self._get_hourly_forecast_kwh()
         if hourly is None:
             raw_daily, _ = self._resolve_raw_forecast(cfg[CONF_SOLAR_FORECAST_SENSOR], now)

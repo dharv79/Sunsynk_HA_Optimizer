@@ -737,3 +737,8 @@ SLOT_FLOOR_SKIP_FROM_MINUTES
 SLOT_FLOOR_SKIP_TO_MINUTES
 slot_floor_writes
 slot_floor_readback
+om_live_usable
+select_solar_forecast
+om_hourly_for_today
+FORECAST_SOURCE_OPEN_METEO
+FORECAST_SOURCE_FORECAST_SOLAR

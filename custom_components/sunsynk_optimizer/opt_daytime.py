@@ -1035,7 +1035,9 @@ class DaytimeMixin:
         capacity = self._capacity_kwh(cfg)
         hourly = self._hourly_or_synthetic_forecast(cfg, now)
         plan = self.coordinator.state.last_import_plan or {}
-        correction = float(plan.get("forecast_correction_factor") or 1.0)
+        # Open-Meteo's hourly forecast is already learned for this roof (phase 137): no Forecast.Solar factor on top.
+        om = self._om_hourly_today(cfg, now) is not None
+        correction = 1.0 if om else float(plan.get("forecast_correction_factor") or 1.0)
         # Phase 56: from 10:00 rescale the rest of the day by PV produced so far (advisory only).
         hour_now = now.hour + now.minute / 60.0
         scale = intraday_forecast_scale(

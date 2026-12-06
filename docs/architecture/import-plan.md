@@ -466,3 +466,16 @@ The button runs it through `_guarded` too, so a failure sets **Last error**. Onl
 **Root cause it addresses.** After the 2.3.14 deploy nothing reached `#sunsynkdebug`, because only `ok` was posted. Blank options returned silently, `unavailable` went to the file only, and an exception set only Last error.
 
 **Verification.** `tests/test_open_meteo_backfill.py`. Live: press **Backfill solar forecast history**. A `started` line, then one outcome line, appears in `#sunsynkdebug`.
+
+## Open-Meteo forecast live (06/12/2026, phase 137)
+
+**Design.** Option `CONF_OPEN_METEO_LIVE` (off by default). When it is on and tonight's Open-Meteo forecast is `learned` (not `default` or `unavailable`), `planning.select_solar_forecast` picks Open-Meteo; otherwise Forecast.Solar, exactly as before.
+- **Overnight target (01:55):** the band and target use `planning_forecast_kwh`. The low-solar value is the lower of the raw Forecast.Solar figure and the forecast used (do-not-break 8). The hourly bridge uses Open-Meteo's hourly forecast with no correction factor. The solar start comes from `om_solar_start` (when solar first covers the house load), falling back to sunrise + offset when solar never covers the load.
+- **Logged plan:** `forecast_source` and `planning_forecast_kwh`. `solar_forecast_kwh` stays the corrected Forecast.Solar value, because `compute_forecast_correction` learns from it and the scorecard's `open_meteo` row compares against it. The weighted-correction and quantile shadows keep the Forecast.Solar band (`fs_band`). `om_hourly` is kept in state only.
+- **Daytime:** `_hourly_or_synthetic_forecast` returns today's Open-Meteo hours (`_om_hourly_today`, from `last_import_plan`) when live. That covers peak cover, trim defer and spare solar. Spare solar then applies no Forecast.Solar correction factor.
+- **Full-charge day move (18:00):** `_async_om_predict(tomorrow)` fetches and predicts tomorrow. The move uses the lower of raw Forecast.Solar and Open-Meteo, or Open-Meteo alone when no tomorrow sensor is set.
+- **Fallback:** an Open-Meteo error or a default-basis forecast leaves every decision on Forecast.Solar. The fetch failing never stops the plan.
+
+**Why.** The scorecard's `open_meteo` row reached "ready" on 7 live days at 5.52 kWp (gate set 28/11/2026).
+
+**Verification.** `tests/test_open_meteo_live.py`. Live: with the option on, the 01:55 plan shows `forecast_source: open_meteo`, and the notification reads "Solar forecast: X kWh (Open-Meteo; Forecast.Solar Y kWh)".

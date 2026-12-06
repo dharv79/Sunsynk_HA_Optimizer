@@ -163,8 +163,10 @@ def test_plan_logs_the_forecast_and_never_lets_it_stop_the_plan():
 
 
 def test_shadow_is_off_without_panel_config_and_rounds_the_location():
-    src = _function_source(PKG / "opt_shadow.py", "_async_open_meteo_shadow")
-    assert "if not strings or lat is None or lon is None:" in src and "return ({}, None)" in src
+    src = _function_source(PKG / "opt_shadow.py", "_async_om_predict")
+    assert "if not strings or lat is None or lon is None:" in src and "return None" in src
+    shadow = _function_source(PKG / "opt_shadow.py", "_async_open_meteo_shadow")
+    assert "if om is None:" in shadow and "return ({}, None)" in shadow
     client = (PKG / "open_meteo.py").read_text()
     assert "round(float(lat), 2)" in client and "round(float(lon), 2)" in client
 

@@ -62,6 +62,8 @@ _PLAN_ROWS = (
         ("raw_forecast_kwh", "Raw solar forecast", " kWh"),
         ("forecast_correction_factor", "Forecast correction", " ×"),
         ("solar_forecast_kwh", "Adjusted forecast", " kWh"),
+        ("forecast_source", "Forecast source", ""),
+        ("planning_forecast_kwh", "Forecast used", " kWh"),
         ("low_solar_forecast_kwh", "Low-solar value used", " kWh"),
         ("forecast_band", "Forecast band", ""),
         ("avg_consumption_kw", "Consumption rate used", " kW"),

@@ -855,7 +855,14 @@ def explain_plan(plan: dict[str, Any] | None, shadow: dict[str, Any] | None = No
         out.append(f"Target {target:.0f}%: enough charge to bridge the house load{until}{extra}.")
     else:
         out.append(f"Target {target:.0f}%: no solar start time, so the {str(plan.get('forecast_band') or 'seasonal').replace('_', '-')} default is used.")
-    if forecast is not None:
+    om_used = _num(plan.get("planning_forecast_kwh")) if plan.get("forecast_source") == "open_meteo" else None
+    if om_used is not None:
+        # Phase 137: Open-Meteo drove the plan.
+        out.append(
+            f"Forecast {om_used:.1f} kWh from Open-Meteo (Forecast.Solar {forecast if forecast is not None else '?'} kWh); "
+            "low-solar decisions use the lower of Open-Meteo and raw Forecast.Solar."
+        )
+    elif forecast is not None:
         factor = _num(plan.get("forecast_correction_factor"))
         if raw is not None and factor not in (None, 1.0):
             out.append(f"Forecast {forecast:.1f} kWh (raw {raw:.1f} kWh x {factor}); low-solar decisions use the lower of raw and corrected.")

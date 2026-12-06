@@ -72,6 +72,8 @@ from .const import (
     DEFAULT_DAYTIME_HOLD_LIVE,
     CONF_SLOT_FLOOR_LIVE,
     DEFAULT_SLOT_FLOOR_LIVE,
+    CONF_OPEN_METEO_LIVE,
+    DEFAULT_OPEN_METEO_LIVE,
     CONF_TRIM_DEFER_LIVE,
     CONF_FULL_CHARGE_SKIP_LIVE,
     CONF_BASELOAD_ALERT,
@@ -252,6 +254,10 @@ def _base_schema(values: dict[str, Any] | None = None, include_credentials: bool
             vol.Required(
                 CONF_SLOT_FLOOR_LIVE,
                 default=values.get(CONF_SLOT_FLOOR_LIVE, DEFAULT_SLOT_FLOOR_LIVE),
+            ): selector.BooleanSelector(),
+            vol.Required(
+                CONF_OPEN_METEO_LIVE,
+                default=values.get(CONF_OPEN_METEO_LIVE, DEFAULT_OPEN_METEO_LIVE),
             ): selector.BooleanSelector(),
             vol.Required(
                 CONF_TRIM_DEFER_LIVE,

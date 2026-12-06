@@ -96,7 +96,8 @@ def morning_brief(
         parts.append(line + ".")
     elif soc is not None and morning.get("date") == today:
         parts.append(f"Battery {soc:g}% this morning.")
-    forecast = _num(plan.get("solar_forecast_kwh")) if plan.get("date") == today else None
+    # Phase 137: the forecast that drove the plan (Open-Meteo when live), else Forecast.Solar.
+    forecast = _num(plan.get("planning_forecast_kwh", plan.get("solar_forecast_kwh"))) if plan.get("date") == today else None
     if forecast is not None:
         parts.append(f"Solar forecast today {forecast:g} kWh.")
     total = _num(spare.get("total_kwh")) if spare.get("date") == today else None

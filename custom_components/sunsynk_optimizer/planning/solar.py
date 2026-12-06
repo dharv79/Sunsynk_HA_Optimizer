@@ -532,3 +532,54 @@ def om_ensemble_band(
         "om_p10_kwh": p10, "om_p50_kwh": p50, "om_p90_kwh": p90,
         "om_spread": round((p90 - p10) / p50 * 100, 1) if p50 > 0 else None, "om_members": len(totals),
     }
+
+
+# Phase 137: the Open-Meteo forecast live (CONF_OPEN_METEO_LIVE), Forecast.Solar as the fallback.
+FORECAST_SOURCE_OPEN_METEO = "open_meteo"
+FORECAST_SOURCE_FORECAST_SOLAR = "forecast_solar"
+
+
+def om_live_usable(live: bool, om_kwh: Any, basis: Any) -> bool:
+    """True when Open-Meteo should drive: the option is on and a learned (not default) forecast exists."""
+    return bool(live) and _num(om_kwh) is not None and basis == "learned"
+
+
+def select_solar_forecast(
+    live: bool, om_kwh: Any, om_basis: Any, raw_kwh: Any, fs_kwh: Any,
+) -> dict[str, Any]:
+    """Which daily forecast drives today's decisions.
+
+    Returns {"source", "kwh", "low_kwh"}: ``kwh`` is the forecast the decisions use (band,
+    target); ``low_kwh`` the low-solar value, which stays the lower of the raw Forecast.Solar
+    figure and the one used (do-not-break 8), or the used one alone when raw is missing.
+    Forecast.Solar (``fs_kwh``, already corrected) whenever Open-Meteo is off or unusable.
+    """
+    raw = _num(raw_kwh)
+    if om_live_usable(live, om_kwh, om_basis):
+        source, kwh = FORECAST_SOURCE_OPEN_METEO, float(om_kwh)
+    else:
+        source, kwh = FORECAST_SOURCE_FORECAST_SOLAR, _num(fs_kwh)
+    if kwh is None:
+        return {"source": source, "kwh": None, "low_kwh": raw}
+    return {"source": source, "kwh": round(kwh, 2), "low_kwh": round(kwh if raw is None else min(raw, kwh), 2)}
+
+
+def om_hourly_for_today(plan: dict[str, Any] | None, today: str) -> dict[int, float] | None:
+    """Today's Open-Meteo hourly forecast {hour: kWh} from the stored plan, or None.
+
+    Only when that plan is today's and was made with Open-Meteo live; stored hour keys may
+    have become strings through state persistence."""
+    if not isinstance(plan, dict) or plan.get("date") != today:
+        return None
+    if plan.get("forecast_source") != FORECAST_SOURCE_OPEN_METEO:
+        return None
+    out: dict[int, float] = {}
+    for key, value in (plan.get("om_hourly") or {}).items():
+        v = _num(value)
+        try:
+            hour = int(key)
+        except (TypeError, ValueError):
+            continue
+        if v is not None and 0 <= hour <= 23:
+            out[hour] = v
+    return out or None
