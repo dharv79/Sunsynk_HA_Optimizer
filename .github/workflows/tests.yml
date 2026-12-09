@@ -1,14 +1,22 @@
 name: Tests
 
+# CI minutes: runs once per PR (the squash merge is the tested merge ref, so no
+# second run on push to main) and skips docs-only PRs. Run by hand via
+# workflow_dispatch when needed.
 on:
-  push:
-    branches:
-      - main
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

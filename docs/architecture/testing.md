@@ -12,7 +12,7 @@ The pure adaptive-learning logic in `data_logger.py` and the pure planning maths
 pip install pytest && python3 -m pytest
 ```
 
-`tests/conftest.py` exposes a `planning` fixture (the `planning` module), a `dl` fixture (a bare `DataLogger` instance for calling its pure methods), `DataLogger`, `flux_helpers` and `safe_id` fixtures, and a `make_day(**overrides)` helper for building paired-day dicts. When you change any `compute_*` / `count_*` / `_is_drain_night` / `_percentile` logic, or anything in `planning.py`, add or update a test that pins the new behaviour. The `.github/workflows/tests.yml` workflow runs `py_compile`, `pyflakes` and `pytest` on every push to `main` and every PR. Testing code that imports HA more deeply (optimizer, coordinator) requires mocking `hass`; prefer extracting pure helpers so they can be tested directly.
+`tests/conftest.py` exposes a `planning` fixture (the `planning` module), a `dl` fixture (a bare `DataLogger` instance for calling its pure methods), `DataLogger`, `flux_helpers` and `safe_id` fixtures, and a `make_day(**overrides)` helper for building paired-day dicts. When you change any `compute_*` / `count_*` / `_is_drain_night` / `_percentile` logic, or anything in `planning.py`, add or update a test that pins the new behaviour. The `.github/workflows/tests.yml` workflow runs `py_compile`, `pyflakes`, `pytest` and `bandit` once per PR (not again on push to `main` or on release; docs-only PRs are skipped; `workflow_dispatch` runs it by hand). Testing code that imports HA more deeply (optimizer, coordinator) requires mocking `hass`; prefer extracting pure helpers so they can be tested directly.
 
 ### Home Assistant iteration
 

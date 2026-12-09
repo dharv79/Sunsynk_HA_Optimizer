@@ -5,13 +5,10 @@ on:
       - "release/**"
 permissions:
   contents: write
+# The release branch is pushed from main, whose commit already passed its PR's
+# tests, so the tests are not re-run here (saves a runner job per release).
 jobs:
-  test:
-    uses: ./.github/workflows/tests.yml
-    permissions:
-      contents: read
   release:
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout trigger branch
