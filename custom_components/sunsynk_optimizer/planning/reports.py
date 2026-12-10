@@ -21,6 +21,8 @@ from .core import (
     CHARGE_EFFICIENCY,
     DISCHARGE_EFFICIENCY,
     HALF_HOURS_PER_DAY,
+    PEAK_END_MINUTES,
+    PEAK_START_MINUTES,
     _BASELINE_SEGMENTS,
     _as_aware,
     _is_number,
@@ -67,9 +69,9 @@ def latest_complete_cost_day(days: list[dict[str, Any]], since: str) -> dict[str
 TARIFF_RATES_AS_OF = "13/10/2026"
 
 # "standing" is p/day: Octopus charges the same regional standing charge on its
-# variable tariffs, defaulted from the user's Flux bills (54.62p, 14/10/2026).
+# variable tariffs, defaulted from the user's Flux bills (56.61p, bill of 10/12/2026).
 # Unit rates are ex-VAT; VAT is applied once in compare_tariffs.
-TARIFF_STANDING_P_PER_DAY = 54.62
+TARIFF_STANDING_P_PER_DAY = 56.61
 
 TARIFF_DEFAULT_RATES: dict[str, dict[str, float]] = {
     "flux": {"standing": TARIFF_STANDING_P_PER_DAY},  # unit rates come from the user's charges
@@ -672,6 +674,125 @@ def divergence_streak(history: list[dict[str, Any]]) -> int:
         run += 1
         prev = d
     return run
+
+
+# Phase 146: the smart meter's day split into Flux bands, and export the inverter didn't see.
+FLUX_NIGHT_START_MINUTES = 2 * 60  # Flux off-peak band 02:00-05:00
+FLUX_NIGHT_END_MINUTES = 5 * 60
+FLUX_BAND_NAMES = ("night", "day", "peak")
+UNSEEN_EXPORT_WINDOW_DAYS = 7
+UNSEEN_EXPORT_ALERT_KWH = 5.0
+UNSEEN_EXPORT_MIN_DAYS = 3
+
+
+def flux_band_name(minute: int) -> str:
+    """Flux band of a minute of the day: "night" 02:00-05:00, "peak" 16:00-19:00, else "day"."""
+    if FLUX_NIGHT_START_MINUTES <= minute < FLUX_NIGHT_END_MINUTES:
+        return "night"
+    if PEAK_START_MINUTES <= minute < PEAK_END_MINUTES:
+        return "peak"
+    return "day"
+
+
+def meter_band_split(slots: Any, bands: list[tuple[int, int, float]] | None = None) -> dict[str, Any] | None:
+    """A day's 48 half-hourly meter kWh split into Flux bands, as the bill shows them (phase 146).
+
+    ``{"kwh": {night, day, peak}, "total_kwh", "gbp": {night, day, peak} | None}``; ``gbp`` prices
+    each slot at ``bands`` (the configured Flux charges, p/kWh) and is None when any used slot is
+    unpriced. None unless ``slots`` is 48 numbers (rule 11: never guess).
+    """
+    if not isinstance(slots, (list, tuple)) or len(slots) != HALF_HOURS_PER_DAY:
+        return None
+    if any(not _is_number(v) for v in slots):
+        return None
+    kwh = dict.fromkeys(FLUX_BAND_NAMES, 0.0)
+    pence: dict[str, float] | None = dict.fromkeys(FLUX_BAND_NAMES, 0.0) if bands else None
+    for idx, value in enumerate(slots):
+        band = flux_band_name(idx * 30)
+        kwh[band] += float(value)
+        if pence is not None and value:
+            price = price_at(bands, idx * 30)
+            if price is None:
+                pence = None
+            else:
+                pence[band] += float(value) * price
+    return {
+        "kwh": {k: round(v, 2) for k, v in kwh.items()},
+        "total_kwh": round(sum(kwh.values()), 2),
+        "gbp": None if pence is None else {k: round(v / 100.0, 2) for k, v in pence.items()},
+    }
+
+
+def unseen_export_kwh(export_recon: Any) -> float | None:
+    """Meter export (to 22:00) the inverter didn't count, from a phase 44 export reconciliation; >= 0."""
+    if not isinstance(export_recon, dict):
+        return None
+    meter, inverter = export_recon.get("meter_kwh"), export_recon.get("inverter_kwh")
+    if not _is_number(meter) or not _is_number(inverter):
+        return None
+    return round(max(0.0, float(meter) - float(inverter)), 2)
+
+
+def meter_bands_record(
+    day: str,
+    import_slots: Any,
+    export_slots: Any,
+    import_bands: list[tuple[int, int, float]] | None = None,
+    export_bands: list[tuple[int, int, float]] | None = None,
+    export_recon: Any = None,
+) -> dict[str, Any] | None:
+    """The ``meter_bands`` debug line for one settled day (phase 146); None with no meter data."""
+    imp, exp = meter_band_split(import_slots, import_bands), meter_band_split(export_slots, export_bands)
+    if imp is None and exp is None:
+        return None
+    recon = export_recon if isinstance(export_recon, dict) else {}
+    return {
+        "type": "meter_bands",
+        "date": day,
+        "import": imp,
+        "export": exp,
+        "inverter_export_kwh": recon.get("inverter_kwh"),
+        "meter_export_to_22_kwh": recon.get("meter_kwh"),
+        "unseen_export_kwh": unseen_export_kwh(recon),
+    }
+
+
+def unseen_export_summary(
+    rows: list[dict[str, Any]],
+    last_alerted: str | None = None,
+    window_days: int = UNSEEN_EXPORT_WINDOW_DAYS,
+    threshold_kwh: float = UNSEEN_EXPORT_ALERT_KWH,
+) -> dict[str, Any] | None:
+    """Export the inverter didn't see over the latest ``window_days`` reconciled days (phase 146).
+
+    ``rows`` are ``{"date", "unseen_kwh", "day_kwh", "day_gbp"}`` (day_* = the meter's day-band
+    export). ``alert`` needs ``threshold_kwh`` unseen over at least UNSEEN_EXPORT_MIN_DAYS days;
+    ``due`` is False within ``window_days`` of ``last_alerted`` so it notifies at most weekly.
+    None when no row has an unseen figure.
+    """
+    usable = sorted(
+        (r for r in rows if r.get("date") and _is_number(r.get("unseen_kwh"))), key=lambda r: str(r["date"])
+    )[-window_days:]
+    if not usable:
+        return None
+    unseen = sum(float(r["unseen_kwh"]) for r in usable)
+    newest = str(usable[-1]["date"])
+    try:
+        due = last_alerted is None or (date.fromisoformat(newest) - date.fromisoformat(str(last_alerted))).days >= window_days
+    except ValueError:
+        due = True
+    day_kwh = [float(r["day_kwh"]) for r in usable if _is_number(r.get("day_kwh"))]
+    day_gbp = [float(r["day_gbp"]) for r in usable if _is_number(r.get("day_gbp"))]
+    return {
+        "days": len(usable),
+        "from": str(usable[0]["date"]),
+        "to": newest,
+        "unseen_kwh": round(unseen, 2),
+        "meter_day_export_kwh": round(sum(day_kwh), 2) if day_kwh else None,
+        "meter_day_export_gbp": round(sum(day_gbp), 2) if day_gbp else None,
+        "alert": len(usable) >= UNSEEN_EXPORT_MIN_DAYS and unseen >= threshold_kwh,
+        "due": due,
+    }
 
 
 # Household electrification and sizing advisor (phase 78). Report only: extends the phase 50

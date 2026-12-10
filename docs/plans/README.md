@@ -153,6 +153,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 143. Planner floor follows the inverter's timer slots (user request 01/12/2026) | Done, merged (808a0558cd9e7334f6d7448d87563a1322c40253, PR #273), released in 2.3.18 | S, ~30k actual |
 | 144. Re-apply Low Batt to the filler timer slots after each Flux push (user request 01/12/2026) | Done, merged (5a854c002e2b46fb7ca806349f23507926d22d31, PR #275), released in 2.3.19 | S, ~45k actual |
 | 145. Slot-floor re-apply must read back, and stops looping (hotfix, 02/12/2026) | Done, merged (19be2d253ce337015c5f7bb44f9fd9a078442c69, PR #277), released in 2.3.20 | XS, ~25k actual |
+| 146. Meter export by rate band, and an alert for export the inverter didn't see; standing charge 56.61p (user request 10/12/2026) | In progress | S, ~40-60k |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
 

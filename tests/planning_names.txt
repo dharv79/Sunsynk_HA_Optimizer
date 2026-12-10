@@ -742,3 +742,14 @@ select_solar_forecast
 om_hourly_for_today
 FORECAST_SOURCE_OPEN_METEO
 FORECAST_SOURCE_FORECAST_SOLAR
+FLUX_BAND_NAMES
+FLUX_NIGHT_END_MINUTES
+FLUX_NIGHT_START_MINUTES
+UNSEEN_EXPORT_ALERT_KWH
+UNSEEN_EXPORT_MIN_DAYS
+UNSEEN_EXPORT_WINDOW_DAYS
+flux_band_name
+meter_band_split
+meter_bands_record
+unseen_export_kwh
+unseen_export_summary
