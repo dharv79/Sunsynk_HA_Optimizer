@@ -201,6 +201,8 @@ class OptimizerState:
     # Phase 127: local-time timestamp the current export pause took hold; cleared once the
     # restore succeeds. Drives the 30-minute hold before the no-trigger branch pushes a restore.
     export_pause_started: str | None = None
+    # Phase 146: newest settled date the "export the inverter didn't see" alert covered (weekly at most).
+    unseen_export_alerted: str | None = None
 
 
 class SunsynkOptimizerCoordinator(DataUpdateCoordinator[OptimizerState]):

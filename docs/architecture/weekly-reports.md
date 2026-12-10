@@ -37,7 +37,7 @@ Phase 35 completes phase 28's deferred part. `compare_tariffs` now takes `standi
 - **`cheapest`**: ranked on totals.
 
 Defaults are dated constants and can be overridden through the options JSON:
-- Standing charge 54.62p/day for every tariff (`TARIFF_STANDING_P_PER_DAY`, from the user's Flux bills). Override with `{"go": {"standing": …}}`.
+- Standing charge 56.61p/day for every tariff (`TARIFF_STANDING_P_PER_DAY`, from the user's Flux bill of 10/12/2026; was 54.62p). Override with `{"go": {"standing": …}}`.
 - VAT 0% (`TARIFF_VAT_PERCENT`, per bills from 01/10/2026). Override with `"vat_percent"`.
 
 Unit rates are treated as ex-VAT.
@@ -175,3 +175,14 @@ Monthly (first-Sunday catch-up in `_async_monthly_reports`). `planning.shiftable
 **Weekly import-cause £ (locked decision).** `digest.weekly_import_causes` now prices free-event kWh at 0 (shown explicitly, excluded from the `gbp` accumulation) and divides the day's spend by paid kWh only (`imported − free_kwh`), not total imported.
 
 See `docs/plans/phases/129-review-logging-reports.md`.
+
+## Meter bands and unseen export (10/12/2026, phase 146)
+
+**Why:** the bill for 08/11–07/12/2026 showed 85.9 kWh export (71.9 kWh at the 10.70p day rate) while the inverter logged 31.0 kWh. On dark December days Octopus paid £0.31–£0.83 of export a day with the inverter reading 0.0 kWh, so energy was leaving unseen, likely from the battery and below what it cost.
+
+**Design:** `_async_reconcile_meters` (opt_capture, after the phase 44 comparison) calls `_async_report_meter_bands`:
+- For each newly settled day it sends a `meter_bands` line to the debug stream: the meter's import and export split into Flux bands (`night` 02:00–05:00, `peak` 16:00–19:00, `day` otherwise) as kWh and £ at the configured Flux charges, the inverter's export, the meter's export to 22:00, and `unseen_export_kwh` (meter minus inverter, never negative). Built by `planning.meter_bands_record` / `meter_band_split`.
+- `planning.unseen_export_summary` sums unseen export over the latest 7 reconciled days. At 5 kWh or more (over at least 3 days) it notifies "🔋 Sunsynk: export the inverter didn't see", with the meter's day-band export kWh and £. `state.unseen_export_alerted` (persisted) holds the newest date covered, so it notifies at most weekly.
+
+**Verification:** `tests/test_meter_bands.py`. Live: a `meter_bands` line per settled day in `#sunsynkdebug`; compare its export bands with the next bill's "Breakdown by rate".
+

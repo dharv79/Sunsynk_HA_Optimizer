@@ -53,6 +53,9 @@ from .planning import (
     parse_half_hourly_charges,
     meter_reconciliation,
     divergence_streak,
+    meter_bands_record,
+    unseen_export_kwh,
+    unseen_export_summary,
     auto_away,
     overnight_target_too_high,
     hourly_profile,
@@ -537,6 +540,8 @@ class CaptureMixin:
         """Compare inverter grid kWh with settled smart-meter slots; alert on 3 diverged days (phase 44)."""
         actuals, recon_import, recon_export = await self.data_logger.async_load_reconciliation_inputs()
         half_import, half_export = await self.data_logger.async_load_half_hourly(30)
+        export_recon = dict(recon_export)
+        new_dates: set[str] = set()
         for kind, slots_by_date, existing, field in (
             ("import", half_import, recon_import, "day_grid_import_kwh"),
             ("export", half_export, recon_export, "day_grid_export_kwh"),
@@ -552,12 +557,63 @@ class CaptureMixin:
                 await self.data_logger.async_log_meter_reconciliation(kind, date, **result)
                 history.append({"date": date, "diverged": result["diverged"]})
                 newest = date
+                new_dates.add(date)
+                if kind == "export":
+                    export_recon[date] = result
             if newest is not None and divergence_streak(history) == 3:
                 await self.async_notify(
                     f"🔋 Sunsynk: {kind} meter mismatch",
                     f"The inverter's grid {kind} has differed from your smart meter by more than 8% for 3 days in a row. "
                     "Check the CT clamp position/orientation, or compare with your Octopus bill.",
                 )
+        await self._async_report_meter_bands(half_import, half_export, export_recon, new_dates)
+
+    async def _async_report_meter_bands(
+        self,
+        half_import: dict[str, list[float]],
+        half_export: dict[str, list[float]],
+        export_recon: dict[str, dict[str, Any]],
+        new_dates: set[str],
+    ) -> None:
+        """Phase 146: each newly settled day's meter kWh by Flux band (debug stream), and a
+        weekly alert when the meter keeps recording export the inverter didn't see."""
+        import_bands = flux_bands_from_charges(self.cfg.get(CONF_CHARGES), "import")
+        export_bands = flux_bands_from_charges(self.cfg.get(CONF_CHARGES), "export")
+        target = self._cfg_str(CONF_DATA_REPORT_TARGET)
+        rows: list[dict[str, Any]] = []
+        for date in sorted(set(export_recon) | new_dates):
+            rec = meter_bands_record(
+                date, half_import.get(date), half_export.get(date), import_bands, export_bands, export_recon.get(date)
+            )
+            if rec is None:
+                continue
+            if date in new_dates and target:
+                await self.async_notify_debug("Sunsynk Meter Bands", json.dumps(rec), target=target)
+            exp = rec["export"] or {}
+            rows.append({
+                "date": date,
+                "unseen_kwh": unseen_export_kwh(export_recon.get(date)),
+                "day_kwh": (exp.get("kwh") or {}).get("day"),
+                "day_gbp": (exp.get("gbp") or {}).get("day"),
+            })
+        if not new_dates:
+            return
+        summary = unseen_export_summary(rows, self.coordinator.state.unseen_export_alerted)
+        if not summary or not summary["alert"] or not summary["due"]:
+            return
+        day_part = ""
+        if summary["meter_day_export_kwh"] is not None:
+            day_part = f" The meter put {summary['meter_day_export_kwh']:.1f} kWh of export in the day band"
+            if summary["meter_day_export_gbp"] is not None:
+                day_part += f" (£{summary['meter_day_export_gbp']:.2f} earned)"
+            day_part += "."
+        await self.async_notify(
+            "🔋 Sunsynk: export the inverter didn't see",
+            f"Your smart meter recorded {summary['unseen_kwh']:.1f} kWh more export than the inverter over "
+            f"{summary['days']} days ({summary['from']} to {summary['to']}).{day_part} If that is battery "
+            "energy, it is sold for less than it cost. Check the half-hourly export in the Octopus app.",
+        )
+        self.coordinator.update_state(touch=False, unseen_export_alerted=summary["to"])
 
     async def _async_capture_day_actuals(self, _now) -> None:
         await self._guarded(self._async_do_capture_day_actuals, "Day actuals capture")
