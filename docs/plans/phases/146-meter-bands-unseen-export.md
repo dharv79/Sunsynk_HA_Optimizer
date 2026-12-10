@@ -1,6 +1,6 @@
 # Phase 146: Meter export by rate band, and an alert for export the inverter didn't see
 
-Status: In progress
+Status: Done, merged (4ce302aab5d8a00be2bca9c220d268f9e4ebf2fc, PR #282), released in 2.3.22
 
 ## Why
 
