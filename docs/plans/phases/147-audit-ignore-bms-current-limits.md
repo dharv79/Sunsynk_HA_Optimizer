@@ -1,6 +1,6 @@
 # Phase 147: Settings audit ignores the BMS-driven current limits
 
-Status: In progress
+Status: Done, merged (c929f1c863585257545451a4c4c144a7cb5c589b, PR #284), released in 2.3.23
 
 ## Why
 
