@@ -82,3 +82,14 @@ def test_settings_dump_keeps_every_scalar_and_redacts_identifiers(planning):
     assert "nested" not in out and len(out["long"]) == 80
     assert list(out) == sorted(out)
     assert planning.settings_dump("nope") == {}
+
+
+# ---- Phase 147: BMS-driven current limits are not a settings-audit finding ----
+
+def test_changes_never_flag_bms_driven_current_limits(planning):
+    prev = {"chargeCurrent": "88", "chargeCurrentLimit": "88", "dischargeCurrent": "156",
+            "dischargeCurrentLimit": "156", "batteryMaxCurrentCharge": "90", "batteryLowCap": "15"}
+    cur = {"chargeCurrent": "135", "chargeCurrentLimit": "135", "dischargeCurrent": "200",
+           "dischargeCurrentLimit": "200", "batteryMaxCurrentCharge": "70", "batteryLowCap": "20"}
+    changes = planning.settings_changes(planning.snapshot_settings(prev), planning.snapshot_settings(cur))
+    assert {c["key"] for c in changes} == {"batteryMaxCurrentCharge", "batteryLowCap"}
