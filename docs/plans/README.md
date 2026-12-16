@@ -155,7 +155,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 145. Slot-floor re-apply must read back, and stops looping (hotfix, 02/12/2026) | Done, merged (19be2d253ce337015c5f7bb44f9fd9a078442c69, PR #277), released in 2.3.20 | XS, ~25k actual |
 | 146. Meter export by rate band, and an alert for export the inverter didn't see; standing charge 56.61p (user request 10/12/2026) | Done, merged (4ce302aab5d8a00be2bca9c220d268f9e4ebf2fc, PR #282), released in 2.3.22 | S, ~60k actual |
 | 147. Settings audit ignores the BMS-driven charge/discharge current limits (user request 12/12/2026) | Done, merged (c929f1c863585257545451a4c4c144a7cb5c589b, PR #284), released in 2.3.23 | XS, ~20k actual |
-| 148. Retire the weighted forecast correction (user request 16/12/2026) | In progress | XS, ~25k |
+| 148. Retire the weighted forecast correction (user request 16/12/2026) | Done, merged (583c71a7602b37b465413483b3bc373050a70a00, PR #286) | XS, ~25k actual |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
 
