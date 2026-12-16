@@ -105,6 +105,7 @@ def test_scorecard_round_trip_line(planning):
     card = planning.shadow_scorecard(records, "2026-11-13")
     rt = card["round_trip"]
     assert rt["days"] == 2 and rt["changed"] == 1 and rt["delta_gbp"] == -0.35 and rt["evidence"] == ["2026-11-10"]
+    assert "£-0.35 vs 0.85 default" in planning.scorecard_summary({"round_trip": rt})
 
 
 def test_digest_text_mentions_round_trip(planning):

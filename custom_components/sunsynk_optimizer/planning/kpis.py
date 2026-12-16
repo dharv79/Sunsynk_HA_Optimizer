@@ -651,8 +651,9 @@ def shadow_scorecard(
     ])
     out["round_trip"] = _score(
         len(rt), len(rt_flipped), rt_delta, sorted({r["date"] for r in rt_flipped}),
-        "measured round trip vs 0.85; delta is the £ the measured figure would have moved; changed = days the call flips",
+        "measured round trip vs 0.85; delta is the £ the measured figure moves the gain, not a go-live saving; changed = days the call flips",
     )
+    out["round_trip"]["delta_basis"] = "vs 0.85 default"
     # 34 capacity: latest estimate present and sampled.
     caps_est = win("capacity_estimate", CAPACITY_SCORECARD_WINDOW_DAYS)
     latest = caps_est[-1] if caps_est else {}
@@ -673,7 +674,8 @@ def scorecard_summary(card: dict[str, dict[str, Any]]) -> str:
     """One short human line per feature for the monthly notification."""
     lines = []
     for name, s in card.items():
-        delta = "" if s.get("delta_gbp") is None else f", £{s['delta_gbp']:+.2f}"
+        basis = f" {s['delta_basis']}" if s.get("delta_basis") else ""
+        delta = "" if s.get("delta_gbp") is None else f", £{s['delta_gbp']:+.2f}{basis}"
         lines.append(f"{name}: {s['verdict'].replace('_', ' ')} ({s['changed']}/{s['days']} days{delta})")
     return "\n".join(lines)
 
