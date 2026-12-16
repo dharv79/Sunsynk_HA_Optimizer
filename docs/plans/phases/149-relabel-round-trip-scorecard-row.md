@@ -1,6 +1,6 @@
 # Phase 149: Relabel the round-trip scorecard row
 
-Status: In progress
+Status: Done, merged (634e6dc5288492c59aa9d1420a46ba4819e920bc, PR #288)
 
 ## Why
 
