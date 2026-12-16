@@ -601,7 +601,6 @@ weekly_charge_shortfalls
 weekly_forecast_error
 weekly_import_causes
 weekly_kpi_values
-weighted_forecast_correction
 window_grid_kwh
 TWIN_DEFAULTS
 twin_day

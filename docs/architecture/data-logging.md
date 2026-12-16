@@ -44,7 +44,7 @@ Moved verbatim from CLAUDE.md (26/09/2026). Read only when changing this area.
 - Off-peak kWh is charged SOC divided by the logged `charge_efficiency`. The day-rate shortfall is 06:00 SOC below the 20% reserve.
 - It reports baseline vs alternative kWh and £.
 - `--load-kw` re-sizes plain `solar_bridge` nights that logged `hours_to_solar`. That field was added to `_IMPORT_PLAN_FIELDS` for this, so older nights only take the offset.
-- It also reports the forecast MAE of the live vs weighted (phase 20) correction.
+- It also reports the forecast MAE of the live correction (the phase 20 weighted comparison was retired in phase 148).
 
 **Verification.** `tests/test_kpis.py` covers the bands, prices, unused charge cap, `None` on missing inputs, the week roll-up, snapshot dedup and pairing, and the backtest against a fixture data dir including the CLI. In HA, the 22:00 bundle gains a `day_kpis` line once all five snapshots exist (the first full day after install).
 

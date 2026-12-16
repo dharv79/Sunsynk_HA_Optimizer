@@ -54,7 +54,9 @@ Forecast.Solar only gives today and tomorrow, so the Sunday pick can only score 
 
 Verification: `tests/test_planning.py` (`full_charge_day_move` reasons, threshold, `solar_kwh_to_fill`); on a sunny-tomorrow evening before a cloudier chosen day the move notification fires and the "Selected full charge day" sensor shows tomorrow.
 
-## Weighted forecast correction, shadow (06/10/2026, phase 20)
+## Weighted forecast correction, shadow (06/10/2026, phase 20) — retired 16/12/2026 (phase 148)
+
+**Retired.** Open-Meteo now drives the plan, so a Forecast.Solar correction no longer feeds decisions. `weighted_forecast_correction`, its two logged fields, the scorecard row and the backtest comparison were removed. Older JSONL records keep the fields; nothing reads them. The design below is kept for history.
 
 **Problem.** The live correction is the plain median of actual/forecast over 30 paired days, so it lags about two weeks behind spring/autumn changes and mixes sunny and dull days.
 

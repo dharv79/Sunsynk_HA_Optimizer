@@ -155,7 +155,7 @@ def data_dir(tmp_path):
         # Plain solar-bridge night: 30 → 50%, 06:00 at 25%.
         {"type": "import_plan", "date": "2026-10-01", "soc": 30, "target_soc": 50,
          "target_soc_reason": "solar_bridge", "hours_to_solar": 3.0, "avg_consumption_kw": 0.5,
-         "raw_forecast_kwh": 10.0, "forecast_correction_factor": 1.2, "forecast_correction_weighted": 1.0},
+         "raw_forecast_kwh": 10.0, "forecast_correction_factor": 1.2},
         {"type": "morning_state", "date": "2026-10-01", "morning_soc": 25},
         {"type": "day_actuals", "date": "2026-10-01", "actual_solar_kwh": 10.0},
         # Full-target night (offset doesn't apply above 100).
@@ -203,7 +203,7 @@ def test_backtest_load_kw_resizes_solar_bridge_nights(data_dir):
 def test_backtest_forecast_error_and_cli(data_dir, capsys):
     bt = _backtest()
     err = bt.forecast_error(bt.load_records(str(data_dir)))
-    assert err == {"days": 1, "live_mae_kwh": 2.0, "weighted_mae_kwh": 0.0}
+    assert err == {"days": 1, "live_mae_kwh": 2.0}
     report = bt.main([str(data_dir), "--target-offset", "5", "--capacity", "10"])
     assert json.loads(capsys.readouterr().out) == report
 

@@ -26,8 +26,8 @@ from .overnight import (
 )
 
 
-# Phase 20: recency-weighted, per-band forecast correction. Logged beside the
-# live 30-day median (shadow) until the phase 14 backtest validates it.
+# Recency weighting for the learned forecast quantiles (phase 70). The phase 20 weighted
+# correction that first used these constants was retired in phase 148.
 FORECAST_CORRECTION_HALF_LIFE_DAYS = 14.0
 
 FORECAST_CORRECTION_MIN_DAYS = 7
@@ -38,8 +38,7 @@ def _ratio_samples(
 ) -> list[tuple[float, float, str | None]]:
     """(actual/forecast ratio, recency weight, forecast_band) for usable days.
 
-    Shared by weighted_forecast_correction and quantile_correction, which differ
-    only in how they summarise this list. A day is usable with > 0.5 kWh
+    Used by quantile_correction. A day is usable with > 0.5 kWh
     forecast and a logged actual; weight is 0.5 ** (age / half_life_days).
     """
     valid = []
@@ -53,40 +52,6 @@ def _ratio_samples(
             continue
         valid.append((d["actual_solar_kwh"] / forecast, 0.5 ** (age / half_life_days), d.get("forecast_band")))
     return valid
-
-
-def weighted_forecast_correction(
-    paired_days: list[dict[str, Any]],
-    today: date,
-    band: str | None = None,
-    half_life_days: float = FORECAST_CORRECTION_HALF_LIFE_DAYS,
-    min_days: int = FORECAST_CORRECTION_MIN_DAYS,
-) -> tuple[float, str]:
-    """Return (factor, basis): weighted median of actual/forecast, capped 0.5-3.0.
-
-    Each day weighs 0.5 ** (age / half_life), so a season change shows up in
-    about two weeks instead of the plain median's ~15 days of lag. Uses only
-    days in ``band`` when it has ``min_days``, else all days ("global"); below
-    ``min_days`` overall returns (1.0, "none"). Same ratio and near-zero skip
-    as data_logger.compute_forecast_correction.
-    """
-    valid = _ratio_samples(paired_days, today, half_life_days)
-    if len(valid) < min_days:
-        return 1.0, "none"
-    basis = "global"
-    in_band = [v for v in valid if band is not None and v[2] == band]
-    if len(in_band) >= min_days:
-        valid, basis = in_band, "band"
-    valid.sort(key=lambda v: v[0])
-    half = sum(w for _, w, _ in valid) / 2.0
-    running = 0.0
-    factor = valid[-1][0]
-    for ratio, weight, _ in valid:
-        running += weight
-        if running >= half:
-            factor = ratio
-            break
-    return max(0.5, min(3.0, round(factor, 3))), basis
 
 
 # Phase 64: newsvendor choice of the forecast scale for the hourly solar bridge.

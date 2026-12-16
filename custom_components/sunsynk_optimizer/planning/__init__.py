@@ -282,7 +282,6 @@ from .forecast import (
     string_share,
     string_streak,
     voltage_derate_suspect,
-    weighted_forecast_correction,
 )
 from .shiftable import (
     CHEAP_WINDOW,
@@ -1522,7 +1521,6 @@ __all__ = [
     "weekly_system_value",
     "system_value_text",
     "weekly_kpi_values",
-    "weighted_forecast_correction",
     "window_grid_kwh",
     "TWIN_DEFAULTS",
     "twin_day",

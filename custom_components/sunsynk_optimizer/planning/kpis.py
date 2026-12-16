@@ -426,7 +426,7 @@ SCORECARD_SILENT_DAYS = 14
 # must load at least this many days of records too, or the wider window it asks _in_window for is empty.
 CAPACITY_SCORECARD_WINDOW_DAYS = 70
 
-SCORECARD_ERROR_GAIN = 0.05  # weighted correction must beat the live factor by 5%
+SCORECARD_ERROR_GAIN = 0.05  # an error-ratio challenger must beat its baseline by 5%
 
 SCORECARD_ERROR_LOSS = 0.10  # ...and is harmful if 10% worse
 
@@ -471,7 +471,7 @@ def _apply_error_ratio_verdict(
 ) -> dict[str, Any]:
     """Fill in changed/delta_gbp/error_ratio/verdict from a challenger-vs-baseline error ratio, in place.
 
-    Shared by the weighted_correction, weather_bins and newsvendor_target rows of
+    Shared by the weather_bins and newsvendor_target rows of
     shadow_scorecard, which differ only in which two error series they compare.
     Below SCORECARD_MIN_DAYS, or with no baseline error to divide by, ``score``
     (already a no_records/not_yet _score()) is returned unchanged.
@@ -561,21 +561,7 @@ def shadow_scorecard(
         None if extra is None else -extra, [k["date"] for k in caps],
         "cap saves nothing modelled, so any extra cost counts against it",
     )
-    # 20 weighted correction: mean absolute forecast error vs actual solar.
     actuals = {a["date"]: a for a in win("day_actuals")}
-    live_err: list[float] = []
-    weighted_err: list[float] = []
-    dates: list[str] = []
-    for p in plans:
-        actual = (actuals.get(p["date"]) or {}).get("actual_solar_kwh")
-        raw, live, weighted = p.get("raw_forecast_kwh"), p.get("forecast_correction_factor"), p.get("forecast_correction_weighted")
-        if None in (actual, raw, live, weighted):
-            continue
-        live_err.append(abs(raw * live - actual))
-        weighted_err.append(abs(raw * weighted - actual))
-        dates.append(p["date"])
-    score = _score(len(dates), 0, None, dates, "mean absolute error vs live factor")
-    out["weighted_correction"] = _apply_error_ratio_verdict(score, len(dates), weighted_err, live_err)
     # 82 weather bins: mean absolute P50 error with the cloud bucket vs without it (shadow, no £ counterfactual).
     base_err: list[float] = []
     cloud_err: list[float] = []

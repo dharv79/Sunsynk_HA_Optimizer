@@ -124,7 +124,6 @@ from .planning import (
     full_charge_due,
     trim_target_soc,
     DEFAULT_FLUX2_SLOT,
-    weighted_forecast_correction,
     window_grid_kwh,
     select_solar_forecast,
     FORECAST_SOURCE_OPEN_METEO,
@@ -642,8 +641,6 @@ class OvernightMixin:
         # compares Open-Meteo against it.
         solar_forecast_kwh = round(raw_forecast_kwh * applied_correction, 2)
         fs_band = forecast_band(solar_forecast_kwh)
-        # Shadow only (phase 20): logged beside the live factor, not applied.
-        weighted_correction, weighted_basis = weighted_forecast_correction(paired_days, now.date(), fs_band)
         # Phase 136/137: Open-Meteo through the learned sun and shading model; drives when live.
         try:
             om_fields, om_record = await self._async_open_meteo_shadow(now, avg_consumption_kw)
@@ -774,8 +771,6 @@ class OvernightMixin:
             "soc": soc,
             "raw_forecast_kwh": raw_forecast_kwh,
             "forecast_correction_factor": forecast_correction,
-            "forecast_correction_weighted": weighted_correction,
-            "forecast_correction_weighted_basis": weighted_basis,
             **shadow_forecast_fields,
             **om_fields,
             "outdoor_temp_c": self._outside_temp_now(),
