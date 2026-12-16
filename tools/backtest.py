@@ -11,8 +11,8 @@
 
 Replays logged `import_plan` + `morning_state` nights with alternative
 parameters and estimates the change in off-peak import, day-rate shortfall
-and cost. Also scores the live vs weighted (phase 20) forecast correction
-against actual solar. Read-only on the data dir; no Home Assistant needed.
+and cost. Also scores the live forecast correction against actual solar.
+Read-only on the data dir; no Home Assistant needed.
 
     python3 tools/backtest.py /config/sunsynk_optimizer_data --target-offset -5
     python3 tools/backtest.py DATA_DIR --load-kw 0.6 --days 60
@@ -177,22 +177,17 @@ def _paired(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def forecast_error(records: list[dict[str, Any]], days: int | None = None) -> dict[str, Any]:
-    """Mean absolute error (kWh) of raw × live vs raw × weighted correction against actual solar."""
+    """Mean absolute error (kWh) of raw × live correction against actual solar."""
     plans, actuals = _by_date(records, "import_plan"), _by_date(records, "day_actuals")
-    errors: dict[str, list[float]] = {"live": [], "weighted": []}
+    errors: list[float] = []
     for date in _recent([d for d in plans if d in actuals], days):
         raw, actual = plans[date].get("raw_forecast_kwh"), actuals[date].get("actual_solar_kwh")
-        live, weighted = plans[date].get("forecast_correction_factor"), plans[date].get("forecast_correction_weighted")
-        if None in (raw, actual, live, weighted):
+        live = plans[date].get("forecast_correction_factor")
+        if None in (raw, actual, live):
             continue
-        errors["live"].append(abs(raw * live - actual))
-        errors["weighted"].append(abs(raw * weighted - actual))
-    n = len(errors["live"])
-    return {
-        "days": n,
-        "live_mae_kwh": round(sum(errors["live"]) / n, 2) if n else None,
-        "weighted_mae_kwh": round(sum(errors["weighted"]) / n, 2) if n else None,
-    }
+        errors.append(abs(raw * live - actual))
+    n = len(errors)
+    return {"days": n, "live_mae_kwh": round(sum(errors) / n, 2) if n else None}
 
 
 def _snapshot_days(records: list[dict[str, Any]], days: int | None) -> dict[str, dict[str, dict[str, Any]]]:

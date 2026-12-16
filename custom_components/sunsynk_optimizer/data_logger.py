@@ -95,8 +95,6 @@ _IMPORT_PLAN_FIELDS = (
     "raw_forecast_kwh",
     "forecast_fallback",
     "forecast_correction_factor",
-    "forecast_correction_weighted",
-    "forecast_correction_weighted_basis",
     "forecast_quantiles",
     "forecast_quantiles_cloud",
     "cloud_cover_pct",

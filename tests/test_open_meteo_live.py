@@ -83,8 +83,8 @@ def test_plan_logs_source_and_keeps_forecast_solar_for_learning():
     assert "'solar_forecast_kwh': solar_forecast_kwh" in plan
     assert "'forecast_source': chosen['source']" in plan
     assert "select_solar_forecast(" in plan and "band = forecast_band(planning_forecast_kwh)" in plan
-    # Forecast.Solar shadows (weighted correction, quantiles) keep their own band.
-    assert "weighted_forecast_correction(paired_days, now.date(), fs_band)" in plan
+    # Forecast.Solar shadows (quantiles) keep their own band.
+    assert "fs_band = forecast_band(solar_forecast_kwh)" in plan
     # Hourly bridge and solar start from Open-Meteo when live; no Forecast.Solar factor on its hours.
     assert "om_fields.get('om_hourly') if om_live else self._get_hourly_forecast_kwh()" in plan
     assert "hourly_correction=1.0 if om_live else applied_correction" in plan
