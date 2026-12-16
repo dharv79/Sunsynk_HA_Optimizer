@@ -1,6 +1,6 @@
 # Phase 148: Retire the weighted forecast correction
 
-Status: Done, merged (583c71a7602b37b465413483b3bc373050a70a00, PR #286)
+Status: Done, merged (583c71a7602b37b465413483b3bc373050a70a00, PR #286), released in 2.3.24
 
 ## Why
 
