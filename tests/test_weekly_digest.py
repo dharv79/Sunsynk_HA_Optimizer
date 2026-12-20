@@ -73,6 +73,17 @@ def test_charge_shortfalls_lists_misses_and_causes(planning):
     assert out["worst_pct"] == 13.0 and out["causes"] == {"cold_derate": 2}
 
 
+def test_charge_shortfalls_ignore_small_taper_gap(planning):
+    records = [
+        _outcome("2026-11-06", 100, 94, "taper"),        # 6 points of taper: the battery, not a miss
+        _outcome("2026-11-07", 100, 93, "taper"),        # 7 points: beyond the tolerance, still a miss
+        _outcome("2026-11-08", 100, 95, "cold_derate"),  # same gap, other cause: a miss
+    ]
+    out = planning.weekly_charge_shortfalls(records, START, END)
+    assert [m["date"] for m in out["missed"]] == ["2026-11-07", "2026-11-08"]
+    assert out["worst_pct"] == 7.0
+
+
 def test_charge_shortfalls_none_without_nights(planning):
     assert planning.weekly_charge_shortfalls([], START, END) is None
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from .core import IMPORT_CAUSES, _num
+from .health import HEALTH_TAPER_TOLERANCE_PCT
 from .kpis import KPI_SENSORS
 
 DIGEST_MISS_PCT = 3.0  # a night this many points short of target counts as a miss (below the 5-point alert)
@@ -74,6 +75,11 @@ def weekly_import_causes(
     }
 
 
+def _small_taper_gap(row: dict[str, Any]) -> bool:
+    """Phase 150: a small taper gap is the battery, not a fault; same tolerance as the health check (phase 134)."""
+    return row.get("likely_cause") == "taper" and (_num(row.get("shortfall_pct")) or 0) <= HEALTH_TAPER_TOLERANCE_PCT
+
+
 def weekly_charge_shortfalls(records: list[dict[str, Any]], start: str, end: str) -> dict[str, Any] | None:
     """Nights that missed the overnight charge target (phase 54 records); None when no night was logged."""
     rows = _in_week(records, "charge_outcome", start, end)
@@ -86,6 +92,7 @@ def weekly_charge_shortfalls(records: list[dict[str, Any]], start: str, end: str
         }
         for r in rows
         if (_num(r.get("shortfall_pct")) or 0) > DIGEST_MISS_PCT
+        and not _small_taper_gap(r)  # phase 150: the battery tapering at the top is not a miss
     ]
     gaps = [_num(r.get("shortfall_pct")) for r in rows if _num(r.get("shortfall_pct")) is not None]
     return {
