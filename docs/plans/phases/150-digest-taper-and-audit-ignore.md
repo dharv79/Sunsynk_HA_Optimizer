@@ -1,6 +1,6 @@
 # Phase 150: Weekly digest ignores small taper gaps; audit ignores vnResponseTime
 
-Status: Done, merged (cf2e563830452fdd824b69a5a7aa3b72887a6c42, PR #291)
+Status: Done, merged (cf2e563830452fdd824b69a5a7aa3b72887a6c42, PR #291), released in 2.3.25
 
 ## Why
 
