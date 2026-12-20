@@ -25,7 +25,7 @@ from .shadow import TOU_SLOT_COUNT, _tou_setting_keys
 # with cell temperature (chargeCurrent read 88, 104, 84, 135 A in a week, none set by anyone), so a
 # change there is never a finding (phase 147). The owner's cap is batteryMaxCurrentCharge, still audited.
 AUDIT_IGNORE_KEYS = frozenset(
-    {"sdBatteryCurrent", "sn", "id", "chargeCurrent", "chargeCurrentLimit", "dischargeCurrent", "dischargeCurrentLimit"}
+    {"sdBatteryCurrent", "sn", "id", "chargeCurrent", "chargeCurrentLimit", "dischargeCurrent", "dischargeCurrentLimit", "vnResponseTime"}
     | {key for n in range(1, TOU_SLOT_COUNT + 1) for key in _tou_setting_keys(n)}
 )
 AUDIT_IGNORE_SUFFIXES = ("updatetime", "update_time", "createtime", "create_time", "updatedat", "createdat", "timestamp")

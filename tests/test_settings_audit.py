@@ -93,3 +93,12 @@ def test_changes_never_flag_bms_driven_current_limits(planning):
            "dischargeCurrentLimit": "200", "batteryMaxCurrentCharge": "70", "batteryLowCap": "20"}
     changes = planning.settings_changes(planning.snapshot_settings(prev), planning.snapshot_settings(cur))
     assert {c["key"] for c in changes} == {"batteryMaxCurrentCharge", "batteryLowCap"}
+
+
+# ---- Phase 150: vnResponseTime drifts outside the integration and is not a finding ----
+
+def test_changes_never_flag_vn_response_time(planning):
+    prev = {"vnResponseTime": "-1", "batteryLowCap": "15"}
+    cur = {"vnResponseTime": "0", "batteryLowCap": "20"}
+    changes = planning.settings_changes(planning.snapshot_settings(prev), planning.snapshot_settings(cur))
+    assert {c["key"] for c in changes} == {"batteryLowCap"}
