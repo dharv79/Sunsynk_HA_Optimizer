@@ -81,6 +81,7 @@ from .const import (
     CONF_BATTERY_VOLTAGE,
     CONF_FLUX_PRODUCTS,
     CONF_FREE_EVENT_CHARGE_RATE_KW,
+    CONF_FREE_EVENT_MIN_FLOOR_SOC,
     CONF_FREE_EVENT_EXPORT_RATE_KW,
     CONF_INVEST,
     CONF_INVERTER_SERIAL,
@@ -300,6 +301,12 @@ def _base_schema(values: dict[str, Any] | None = None, include_credentials: bool
                 description={"suggested_value": values.get(CONF_FREE_EVENT_EXPORT_RATE_KW)},
             ): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=0.5, max=20, step=0.5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="kW")
+            ),
+            vol.Optional(
+                CONF_FREE_EVENT_MIN_FLOOR_SOC,
+                description={"suggested_value": values.get(CONF_FREE_EVENT_MIN_FLOOR_SOC)},
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=20, max=90, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="%")
             ),
             vol.Optional(
                 CONF_BATTERY_COST_GBP,

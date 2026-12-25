@@ -73,11 +73,12 @@ def plan_free_event(
     charge_rate_kw: float,
     export_rate_kw: float,
     max_sell_hours: float = FREE_EVENT_MAX_SELL_HOURS,
+    min_floor_soc: int = FREE_EVENT_MIN_FLOOR_SOC,
 ) -> FreeEventPlan:
     """Plan the sell-before / refill-during shape of a free electricity event.
 
     Sells down to a "refillable floor" — the SOC that free-period charging at
-    charge_rate_kw can top back up to 100% — never below FREE_EVENT_MIN_FLOOR_SOC.
+    charge_rate_kw can top back up to 100% — never below min_floor_soc (default FREE_EVENT_MIN_FLOOR_SOC, option free_event_min_floor_soc, phase 151).
     The sell window ends at free_start and is only as long as needed at
     export_rate_kw, capped at ``max_sell_hours``. This is the estimate shown
     when the event is scheduled; the real sell start is decided live on the day
@@ -86,7 +87,7 @@ def plan_free_event(
     free_hours = elapsed_seconds(free_end, free_start) / 3600
     refill_kwh = charge_rate_kw * free_hours
     raw_floor = 100 - (refill_kwh / capacity_kwh * 100 if capacity_kwh > 0 else 0)
-    sell_floor_soc = int(max(FREE_EVENT_MIN_FLOOR_SOC, min(100, round(raw_floor))))
+    sell_floor_soc = int(max(min_floor_soc, min(100, round(raw_floor))))
 
     energy_to_sell_kwh = (soc - sell_floor_soc) / 100 * capacity_kwh
     skip_sell = energy_to_sell_kwh <= 0.05

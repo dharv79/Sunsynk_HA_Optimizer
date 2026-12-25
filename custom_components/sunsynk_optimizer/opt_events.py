@@ -26,6 +26,7 @@ from .const import (
     CONF_CHARGES,
     CONF_DATA_REPORT_TARGET,
     CONF_FREE_EVENT_CHARGE_RATE_KW,
+    CONF_FREE_EVENT_MIN_FLOOR_SOC,
     CONF_FREE_EVENT_EXPORT_RATE_KW,
     DEFAULT_CHARGE_RATE,
 )
@@ -40,6 +41,7 @@ from .planning import (
     free_event_schedule_error,
     FREE_EVENT_FINISHED_PHASES,
     plan_free_event,
+    FREE_EVENT_MIN_FLOOR_SOC,
     FREE_EVENT_PUSH_RETRY_MINUTES,
     FREE_EVENT_WATCH_MINUTES,
     free_event_sell_decision,
@@ -197,7 +199,10 @@ class EventsMixin:
         battery_capacity_kwh = self._capacity_kwh(cfg)
         charge_rate_kw, export_rate_kw = self._event_rates_kw(cfg)
 
-        result = plan_free_event(free_start, free_end, soc, battery_capacity_kwh, charge_rate_kw, export_rate_kw)
+        result = plan_free_event(
+            free_start, free_end, soc, battery_capacity_kwh, charge_rate_kw, export_rate_kw,
+            min_floor_soc=int(cfg.get(CONF_FREE_EVENT_MIN_FLOOR_SOC) or FREE_EVENT_MIN_FLOOR_SOC),
+        )
         watch_from = free_event_watch_from(free_start)
 
         # The sell start and kWh are decided live from watch_from, so no estimate is stored.
