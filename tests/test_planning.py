@@ -257,6 +257,12 @@ def test_free_event_floor_maths(planning):
     assert plan.sell_floor_soc == 60
 
 
+def test_free_event_min_floor_option_lowers_the_clamp(planning):
+    # Phase 151: 4h @ 3kW would refill past 100%, so the floor is the configured minimum (here 30), not 40.
+    plan = _free(planning, free_end=datetime(2026, 9, 28, 17, 0), charge_rate_kw=3.0, min_floor_soc=30)
+    assert plan.sell_floor_soc == 30
+
+
 def test_free_event_floor_clamped_at_40(planning):
     # 4h @ 3kW refill = 12kWh, more than capacity -> floor would go below 40, clamped.
     plan = _free(planning, free_end=datetime(2026, 9, 28, 17, 0), charge_rate_kw=3.0)

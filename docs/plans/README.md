@@ -158,6 +158,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 148. Retire the weighted forecast correction (user request 16/12/2026) | Done, merged (583c71a7602b37b465413483b3bc373050a70a00, PR #286), released in 2.3.24 | XS, ~25k actual |
 | 149. Relabel the round-trip scorecard row (user request 16/12/2026) | Done, merged (634e6dc5288492c59aa9d1420a46ba4819e920bc, PR #288), released in 2.3.24 | XS, ~15k actual |
 | 150. Weekly digest ignores small taper gaps; audit ignores vnResponseTime (user request 20/12/2026) | Done, merged (cf2e563830452fdd824b69a5a7aa3b72887a6c42, PR #291), released in 2.3.25 | XS, ~20k |
+| 151. Free event lowest sell-down SOC is an option (user request 25/12/2026) | In progress | XS, ~20k |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
 

@@ -267,10 +267,10 @@ For free-import periods (e.g. Octopus free electricity sessions). Set by hand wi
 **Plan.** Sell down before the free period, then refill free.
 
 ```
-sell floor = 100% − charge_rate × free hours / capacity × 100     (at least 40%)
+sell floor = 100% − charge_rate × free hours / capacity × 100     (at least `free_event_min_floor_soc`, default 40%)
 ```
 
-Charge and export rates come from `free_event_charge_rate_kw` / `free_event_export_rate_kw` (blank = `charge_rate_kw`).
+Charge and export rates come from `free_event_charge_rate_kw` / `free_event_export_rate_kw` (blank = `charge_rate_kw`). The lowest sell-down SOC is `free_event_min_floor_soc` (blank = 40%).
 
 **Overnight cap.** If the event starts today before 16:00, the 01:55 target is capped at the sell floor plus the house load from 05:00 to the free start. No point buying cheap power to sell it cheaper.
 

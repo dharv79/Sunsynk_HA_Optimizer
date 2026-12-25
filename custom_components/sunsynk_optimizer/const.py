@@ -221,6 +221,8 @@ DEFAULT_ENABLE_AI_WEEKLY_INSIGHT = False
 # rate (CONF_CHARGE_RATE) when unset — see SunsynkOptimizer.async_schedule_free_event.
 CONF_FREE_EVENT_CHARGE_RATE_KW = "free_event_charge_rate_kw"
 CONF_FREE_EVENT_EXPORT_RATE_KW = "free_event_export_rate_kw"
+# Lowest SOC the pre-event sell may reach (phase 151). Blank = 40 (planning.FREE_EVENT_MIN_FLOOR_SOC).
+CONF_FREE_EVENT_MIN_FLOOR_SOC = "free_event_min_floor_soc"
 
 # Saving sessions (phase 21) were removed on 16/10/2026: entities left in the
 # registry by older versions, removed at setup (__init__._remove_stale_entities).
