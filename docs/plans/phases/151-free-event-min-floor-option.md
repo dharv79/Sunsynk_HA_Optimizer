@@ -1,6 +1,6 @@
 # Phase 151: Free event lowest sell-down SOC is an option
 
-Status: In progress
+Status: Done, merged, released in 2.3.26
 
 ## Why
 
