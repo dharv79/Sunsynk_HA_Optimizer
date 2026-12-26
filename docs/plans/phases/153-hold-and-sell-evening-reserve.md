@@ -29,6 +29,11 @@ Selling alone is not worth building by itself.
 - Leave days with a sale out of the evening SOC nudge and the low-floor review, which would read an empty battery as under-charging.
 - Log one `reserve_sell` record a day at 19:00 (projected and, when live, metered kWh and £), plus a scorecard row.
 
+## Data that would help
+
+- Battery purchase cost and warranted lifetime kWh. Both options are blank, so `wear_cost_p` is empty in every record and wear counts as free. Ask the user for them before judging the hold.
+- Phase 157's longer history, to size the saving outside Nov-Dec.
+
 ## Order
 
 1. Shadow: log both decisions for two weeks. No inverter writes.

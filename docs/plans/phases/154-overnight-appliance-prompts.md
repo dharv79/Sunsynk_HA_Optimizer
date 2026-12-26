@@ -20,6 +20,10 @@ Turn the monthly shiftable-load report (phase 102) into something that prompts a
 - Fix the phase 102 gap where `fits` is unchecked: the load plus battery charging must fit the supply limit.
 - Extend the report to battery-covered loads, using the hourly profile that phase 152 keeps through restarts.
 
+## Data that would help
+
+Energy-monitoring smart plugs on plug-in appliances (washing machine, dishwasher, dryer). Optional list of energy entities: they name the load, give kWh per run and confirm a run really moved. Not for showers, ovens or other hard-wired loads.
+
 ## Acceptance
 
 - Tests for selection, no-price, no-recurrence and once-a-night.
