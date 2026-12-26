@@ -21,6 +21,11 @@ Show whether a day's gas use was normal for the weather, and flag days that were
 - Report weekday against weekend, and the base use on warm days (hot water), as pointers to the cause.
 - Read-only. No heating control.
 
+## Data that would help
+
+- The Octopus Energy integration's gas consumption sensor. Only gas cost is read today. If it carries half-hourly kWh like the electricity one, it shows when gas is burnt, which separates heating from hot water. Check this first; it replaces the cost-to-kWh sum above.
+- A thermostat or room temperature already in Home Assistant, if there is one: gas per degree of heating, and heating left on while away.
+
 ## Acceptance
 
 - Tests: fit with few days gives `None`, late settlement, price change, away days left out.
