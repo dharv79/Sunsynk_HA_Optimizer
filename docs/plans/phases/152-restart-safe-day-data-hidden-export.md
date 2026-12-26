@@ -1,6 +1,6 @@
 # Phase 152: Keep the day's data through a restart, and explain hidden export
 
-Status: Done, merged (d3f18230be258e59c34d42b2fe90721976057c91, PR #297). User request 26/12/2026.
+Status: Done, merged (d3f18230be258e59c34d42b2fe90721976057c91, PR #297), released in 2.3.27. User request 26/12/2026.
 
 ## Why
 
