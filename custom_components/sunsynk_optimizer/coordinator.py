@@ -203,6 +203,11 @@ class OptimizerState:
     export_pause_started: str | None = None
     # Phase 146: newest settled date the "export the inverter didn't see" alert covered (weekly at most).
     unseen_export_alerted: str | None = None
+    # Phase 152: today's running samples and tallies, saved every 30 min so a restart keeps the day.
+    day_buffers: dict[str, Any] = field(default_factory=dict)
+    # Phase 152: Grid Trickle Feed {w, since}, and the latest hidden-export diagnosis.
+    trickle_feed: dict[str, Any] = field(default_factory=dict)
+    hidden_export: dict[str, Any] = field(default_factory=dict)
 
 
 class SunsynkOptimizerCoordinator(DataUpdateCoordinator[OptimizerState]):

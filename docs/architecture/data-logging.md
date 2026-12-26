@@ -110,7 +110,7 @@ The solar bridge counts load from 05:00, so the drain buffer must stop at 05:00 
 
 ## Load profile fields (05/11/2026, phase 71)
 
-`day_kpis` gains `outside_temp_c` (mean of the 30-min weather-entity samples that day; None after a restart with no samples) and `evening_reserve_soc_profile`; `peak_cover` gains `peak_load_kwh_profile`; `mpc_plan` gains `load_profile_days`. The heating fit reads `outside_temp_c` back from `day_kpis`.
+`day_kpis` gains `outside_temp_c` (mean of the 30-min weather-entity samples that day; None with no samples) and `evening_reserve_soc_profile`; `peak_cover` gains `peak_load_kwh_profile`; `mpc_plan` gains `load_profile_days`. The heating fit reads `outside_temp_c` back from `day_kpis`.
 
 ## Dynamic tariff record (05/11/2026, phase 76)
 
@@ -161,3 +161,7 @@ Not built: the battery health trend and monthly report rows. The totals are on `
 **Truncated last line.** `_append_line` now checks (`_file_missing_trailing_newline`) whether the file's last byte isn't `\n` before appending, writing a separating newline first — a power-loss-truncated partial line can no longer run into, and corrupt, the next appended record.
 
 See `docs/plans/phases/129-review-logging-reports.md`.
+
+## Day buffers survive a restart (phase 152, 27/12/2026)
+
+The in-memory day tallies (`planning.DAY_BUFFER_KEYS`) are saved to `state.day_buffers` on the 30-minute tick and on unload, and restored in `async_setup` when dated today. A Home Assistant restart therefore loses at most 30 minutes instead of the day so far. Every step helper ignores gaps that are too long (`hourly_profile` and `hourly_counter_kwh` 90 minutes), so an outage leaves unknown hours, never wrong ones. Notes elsewhere that a restart loses the day's tally describe the behaviour before this phase.

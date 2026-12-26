@@ -752,3 +752,15 @@ meter_band_split
 meter_bands_record
 unseen_export_kwh
 unseen_export_summary
+HOURLY_MAX_GAP_MINUTES
+DAY_BUFFER_KEYS
+restore_day_buffers
+HIDDEN_EXPORT_WINDOW_DAYS
+TRICKLE_TOLERANCE_W
+hidden_export_diagnosis
+hidden_export_notify_due
+hidden_export_signature
+hidden_export_slots
+hidden_export_text
+trickle_allowance
+trickle_feed_update

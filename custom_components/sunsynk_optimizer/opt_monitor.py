@@ -41,6 +41,15 @@ from .planning import (
     settings_changes,
     settings_efficiency_check,
     settings_dump,
+    HIDDEN_EXPORT_WINDOW_DAYS,
+    TRICKLE_TOLERANCE_W,
+    hidden_export_diagnosis,
+    hidden_export_notify_due,
+    hidden_export_signature,
+    hidden_export_slots,
+    hidden_export_text,
+    trickle_allowance,
+    trickle_feed_update,
     snapshot_settings,
     battery_health_trend,
     bms_summary_line,
@@ -240,7 +249,11 @@ class MonitorMixin:
             )
 
     async def _async_settings_dump_startup(self, _now) -> None:
+        before = self.coordinator.state.settings_dump_version
         await self._guarded(self.async_run_settings_dump, "Settings dump")
+        if self.coordinator.state.settings_dump_version != before:
+            # Phase 152: a new version reports on hidden export now, not at the next 06:20.
+            await self._guarded(self.async_run_settings_efficiency, "Settings efficiency check")
 
     async def async_run_settings_dump(self) -> None:
         """Once per installed version: send every inverter setting name and value to the debug stream (phase 119).
@@ -614,7 +627,14 @@ class MonitorMixin:
             return
         if not isinstance(settings, dict) or not settings:
             return
-        flags, matched, unmatched = settings_efficiency_check(settings)
+        _flags, matched, _unmatched = settings_efficiency_check(settings)
+        await self._guarded(
+            lambda: self.async_run_hidden_export(settings.get(matched.get("trickle"))), "Hidden export check"
+        )
+        allowed = (self.coordinator.state.hidden_export or {}).get("allowed_trickle_w") or 0.0
+        flags, matched, unmatched = settings_efficiency_check(
+            settings, {"max_trickle_w": allowed + TRICKLE_TOLERANCE_W} if allowed else None
+        )
         self._remember_inverter_floor(effective_floor_soc(settings)["floor"])  # phases 142/143: before 13:30 peak cover
         signature = json.dumps([[f["key"], str(f["value"])] for f in flags])
         previous = (self.coordinator.state.settings_flags or {}).get("signature")
@@ -636,6 +656,50 @@ class MonitorMixin:
         if flags and signature != previous:
             lines = "; ".join(f"{f['key']} = {f['value']} ({f['why']}; want {f['expected']})" for f in flags)
             await self.async_notify("🔋 Sunsynk: inverter setting costs energy", f"{lines}. Nothing was changed.")
+
+    async def async_run_hidden_export(self, trickle_raw: Any) -> None:
+        """Daily (phase 152): say why the meter sees export the inverter doesn't. Read-only, no inverter writes.
+
+        ``trickle_raw`` is the inverter's Grid Trickle Feed as read; only days since it last changed count.
+        """
+        try:
+            watts = float(trickle_raw)
+        except (TypeError, ValueError):
+            watts = None
+        state = self.coordinator.state
+        today = dt_util.now().date().isoformat()
+        trickle = trickle_feed_update(state.trickle_feed, watts, today)
+        days = HIDDEN_EXPORT_WINDOW_DAYS + 4  # Octopus settles export a few days late
+        half_import, half_export = await self.data_logger.async_load_half_hourly(days)
+        pv_by_date = {
+            str(r["date"]): {h.get("hour"): h.get("pv_kwh") for h in r.get("hourly") or []}
+            for r in await self.data_logger.async_load_records(days)
+            if r.get("type") == "hourly_profile" and r.get("date")
+        }
+        slots = hidden_export_slots(
+            half_import, half_export, pv_by_date, await self.data_logger.async_load_snapshot_days(days), trickle.get("since")
+        )
+        diag = hidden_export_diagnosis(slots, watts)
+        previous = state.hidden_export or {}
+        text = hidden_export_text(diag)
+        notified = previous.get("notified")
+        if text and hidden_export_notify_due(diag, notified) and await self.async_notify(
+            "🔋 Sunsynk: hidden export", f"{text} Change it in the Sunsynk app; nothing was changed for you."
+        ):
+            notified = hidden_export_signature(diag)
+        self.coordinator.update_state(
+            touch=False, trickle_feed=trickle,
+            hidden_export={
+                **diag, "date": today, "since": trickle.get("since"),
+                "allowed_trickle_w": trickle_allowance(previous, diag), "notified": notified,
+            },
+        )
+        target = self._cfg_str(CONF_DATA_REPORT_TARGET)
+        if target and half_export:
+            await self.async_notify_debug(
+                "Sunsynk Hidden Export",
+                json.dumps({"type": "hidden_export", "date": today, "since": trickle.get("since"), **diag}), target=target,
+            )
 
     async def async_run_drift_check(self) -> None:
         """Read back what the inverter holds and alert once per drift episode.
