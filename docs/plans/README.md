@@ -122,7 +122,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 112. Daily settings efficiency audit | Done, merged (046eb50, PR #224; matchers fixed 588cc68, PR #237) | S, ~25-40k |
 | 113. Cold-battery charge input from the BMS limit | Done, merged (ffb4201, PR #225), shadow only | S-M, ~35k actual |
 | 114. Daytime hold floor via the native timer slots | Done, merged (5ea1b4e, PR #226), shadow by default | M, ~50k actual |
-| 115. Per-slot power limit | On hold: shadow built, merged (e55575a, PR #233); every limit clamps to 3,600 W (house peak 4.5 kW), live write not built | M, ~40-70k |
+| 115. Per-slot power limit | Superseded by removal from the plan (26/12/2026, user decision): no saving on Flux; shadow built (e55575a, PR #233), live write not built | M, ~40-70k est |
 | 116. Time at high state of charge | Done, merged (50f130b, PR #227), read-only | XS-S, ~25k actual |
 | 117. Weekly cost without solar and battery (user request 16/11/2026) | Done, merged (cdf187a, PR #229) | S, ~35k actual |
 | 118. Savings history and running total (user request 16/11/2026) | Done, merged (71fb4cf, PR #230) | S, ~30k actual |
@@ -158,7 +158,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 148. Retire the weighted forecast correction (user request 16/12/2026) | Done, merged (583c71a7602b37b465413483b3bc373050a70a00, PR #286), released in 2.3.24 | XS, ~25k actual |
 | 149. Relabel the round-trip scorecard row (user request 16/12/2026) | Done, merged (634e6dc5288492c59aa9d1420a46ba4819e920bc, PR #288), released in 2.3.24 | XS, ~15k actual |
 | 150. Weekly digest ignores small taper gaps; audit ignores vnResponseTime (user request 20/12/2026) | Done, merged (cf2e563830452fdd824b69a5a7aa3b72887a6c42, PR #291), released in 2.3.25 | XS, ~20k |
-| 151. Free event lowest sell-down SOC is an option (user request 25/12/2026) | Done, merged, released in 2.3.26 | XS, ~20k |
+| 151. Free event lowest sell-down SOC is an option (user request 25/12/2026) | Done, merged (45d2d9b, PR #295), released in 2.3.26 | XS, ~20k |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
 
