@@ -1,6 +1,6 @@
 # Phase 115 — Per-slot power limit
 
-**Status:** On hold (20/11/2026, bc41bb2, PR #244). Shadow built and merged (e55575a, PR #233, 16/11/2026); live write not built. Keys confirmed from the 2.3.0 settings dump. **Size:** M, ~40-70k est. **Origin:** efficiency review, 15/11/2026. Builds on phase 73 and needs phase 114's write path.
+**Status:** Superseded by removal from the plan (26/12/2026, user decision; see the end). Was on hold from 20/11/2026 (bc41bb2, PR #244). Shadow built and merged (e55575a, PR #233, 16/11/2026); live write not built. Keys confirmed from the 2.3.0 settings dump. **Size:** M, ~40-70k est. **Origin:** efficiency review, 15/11/2026. Builds on phase 73 and needs phase 114's write path.
 
 ## Goal
 
@@ -68,3 +68,15 @@ inverter already holds.
 **To release:** `house_peak_kw` falls below 3.6 kW over 14 days, or a tariff
 rewards shaped peak export. Then build the twin scoring and the live write as
 designed.
+
+## Removed from the plan (26/12/2026)
+
+User decision: do not build the live write. On Flux the import rate is flat
+from 19:00 to 02:00 and the export rate is flat from 16:00 to 19:00, so shaping
+power inside either window changes when energy moves, not what it costs. A limit
+below the house load would add import at up to the peak rate. The "To release"
+conditions above no longer apply.
+
+The shadow stays: `tou_shadow` still logs `power_w`, and nothing is written to
+the inverter. Reconsider only on a tariff whose price changes within those
+windows.
