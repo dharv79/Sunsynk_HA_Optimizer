@@ -125,13 +125,12 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
         self._initial_refresh_attempts = 0
         self.last_trim_ts: float | None = None
         self.pending_full_trim_cancel = None
-        # Phase 29: today's clipped-solar tally; unpersisted by design (a restart loses a partial day).
-        self._clipped: dict[str, Any] = {}
-        self._hourly: dict[str, Any] = {}  # phase 86: unpersisted timed samples of the day's meters
-        self._derated: dict[str, Any] = {}  # phase 83: unpersisted minutes of suspected voltage derating
-        # Phase 49 per-string PV energy sampled 10:00-15:00 (date, m0, m1 kWh). Unpersisted:
-        # a restart only thins the day's sample; the share is a ratio so it stays valid.
-        self._strings: dict[str, Any] = {}
+        # Today's running samples and tallies (planning.DAY_BUFFER_KEYS), each {"date": ..., ...}. Saved to
+        # state.day_buffers every 30 min and restored at startup the same day (phase 152).
+        self._clipped: dict[str, Any] = {}  # phase 29: clipped solar
+        self._hourly: dict[str, Any] = {}  # phase 86: timed samples of the day's meters
+        self._derated: dict[str, Any] = {}  # phase 83: minutes of suspected voltage derating
+        self._strings: dict[str, Any] = {}  # phase 49: per-string PV energy sampled 10:00-15:00 (m0, m1 kWh)
         self._over_limit: dict[str, Any] = {}
         self._import_causes: dict[str, Any] = {}
         # Phase 55: learned 16:00-22:00 load (kW), refreshed by the 01:55 plan; unpersisted.
@@ -248,6 +247,7 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
     async def async_setup(self) -> None:
         """Create listeners."""
         self._check_config_times()
+        self._restore_day_buffers()
         daily = (
             (18, 0, self._async_choose_best_full_charge_day),  # gated to Sundays in the handler
             (1, 55, self._async_run_import_plan),
@@ -308,6 +308,7 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
         self.unsubs.append(async_call_later(self.hass, 60, self._async_initial_refresh))
         self.unsubs.append(async_call_later(self.hass, 90, self._async_spare_solar_startup))
         self.unsubs.append(async_call_later(self.hass, 45, self._async_deploy_check))  # phase 100
+        self.unsubs.append(async_call_later(self.hass, 90, self._async_resume_day_buffers))  # phase 152
         self.unsubs.append(async_call_later(self.hass, 100, self._async_settings_dump_startup))  # phase 119
         if self.coordinator.state.savings_backfilled is None:  # phase 118: back-date the savings ledger once
             self.unsubs.append(async_call_later(self.hass, 150, self._async_savings_backfill_startup))
@@ -326,6 +327,7 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
         for unsub in self.unsubs:
             unsub()
         self.unsubs.clear()
+        self._save_day_buffers(persist=False)  # the coordinator saves the state right after this
         self._clear_free_event_timers()
         if self._no_buy_unsub:
             self._no_buy_unsub()

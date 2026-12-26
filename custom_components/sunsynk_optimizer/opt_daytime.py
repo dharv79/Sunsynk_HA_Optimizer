@@ -482,6 +482,7 @@ class DaytimeMixin:
         await self._guarded(self._async_daytime_import_check, "Daytime import check")
         await self._guarded(self._async_refresh_marginal_cost, "Cost of 1 kWh now")
         await self._guarded(self._async_track_outside_temp, "Outside temperature")
+        self._save_day_buffers()
         await self._guarded(self.async_run_mpc_shadow, "MPC shadow plan")
         await self._guarded(self.async_run_flex_event_shadow, "Flex event shadow")
 
@@ -511,7 +512,7 @@ class DaytimeMixin:
         """30-min: tally minutes where high grid voltage looks to be curtailing solar (phase 83); no writes.
 
         Logged as ``export_derated_min`` on day_actuals so the feasibility scan can count affected
-        days. Missing voltage/PV/load reads are never counted. A restart loses the day's tally."""
+        days. Missing voltage/PV/load reads are never counted. Saved with the day buffers (phase 152)."""
         today = dt_util.now().date().isoformat()
         if self._derated.get("date") != today:
             self._derated = {"date": today, "minutes": 0, "seen": False}
@@ -529,8 +530,8 @@ class DaytimeMixin:
         """Tally import the battery could not cover (load above the inverter's output); no writes.
 
         Sampled on every SOC change, the 30-min tick and each meter snapshot.
-        Transient like `_clipped`: a restart loses the day's tally so far, which
-        only leaves that import counted as avoidable. Skipped while an event
+        Saved with the other day buffers (phase 152), so a restart loses at most
+        30 minutes, and that import only counts as avoidable. Skipped while an event
         holds the slots (its import is credited separately).
         """
         now = dt_util.now()
@@ -550,7 +551,7 @@ class DaytimeMixin:
         self._track_import_cause(now, today, sample)
 
     def _track_import_cause(self, now, today: str, sample: dict[str, Any]) -> None:
-        """Phase 42: assign import since the last sample to a cause (no writes); transient like _over_limit."""
+        """Phase 42: assign import since the last sample to a cause (no writes); saved like _over_limit."""
         if self._import_causes.get("date") != today:
             self._import_causes = {"date": today, "prev": None, "kwh": {}}
         cover = self._peak_cover or {}

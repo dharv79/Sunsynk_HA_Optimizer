@@ -413,3 +413,7 @@ were updated to pin the new call sites instead. See `docs/plans/phases/131-revie
 - Unchanged: the window still ends at 19:00; peak export still decides at 16:00, floored at that day's `required_soc` (which includes the extra hour, so it is cautious on such days); the overnight plan is not resized.
 
 **Verification.** `tests/test_no_buy_window.py`. Live: set No-buy from to 15:00 today; the `peak_cover` line shows `no_buy_start: "15:00"`, a slot `endTime` of 15:00, and no grid import from 15:00 while SOC is above the floor.
+
+## Hidden export and Grid Trickle Feed (phase 152, 27/12/2026)
+
+`planning/hidden_export.py`, run by `async_run_hidden_export` with the 06:20 settings check; read-only. It compares dark half-hours of the smart meter when the battery runs the house with those when the grid does. A steady export in the first group means the inverter's grid reading is offset, and `suggested_trickle_w` is the Grid Trickle Feed that cancels it. State: `trickle_feed` ({w, since}) and `hidden_export` (diagnosis, `allowed_trickle_w` for the settings check, `notified`). Nothing writes the setting. Design and thresholds: `docs/plans/phases/152-restart-safe-day-data-hidden-export.md`.

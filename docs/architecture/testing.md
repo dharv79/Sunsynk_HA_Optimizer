@@ -49,6 +49,7 @@ python3 -m py_compile custom_components/sunsynk_optimizer/*.py
 | `tests/test_gentle_charging.py` | Phase 23 `gentle_charge_current_a` (margin, clamps, zero need), `max_charge_current_a`, `gentle_current_lowers` (never above the user's Grid Amps), gentle fields on the logged import plan |
 | `tests/test_meter_reconciliation.py` | Phase 44 `meter_reconciliation` (22:00 cut-off, tolerance, missing → None), `divergence_streak` |
 | `tests/test_meter_bands.py` | Phase 146 Flux band split of meter slots (edges, £, unpriced → None), `unseen_export_kwh`, `meter_bands_record`, weekly `unseen_export_summary`; standing default 56.61p |
+| `tests/test_hidden_export.py` | Phase 152 day-buffer restore, long-gap handling and wiring; `hidden_export_slots`/`_diagnosis` verdicts, suggested trickle feed, setting-change window, notify-once, settings-check allowance |
 | `tests/test_explain_plan.py` | Phase 58 `explain_plan` (one test per reason code, adjustments, shadow, missing data) |
 | `tests/test_peak_export_recheck.py` | Phase 66 `peak_export_recheck` (lower/raise, 0.5 kWh gate, reserve floor, missing inputs) |
 | `tests/test_free_event_dst.py` | Phase 51 DST-safe `elapsed_seconds`/`shift_hours`/`free_event_watch_from`, `free_event_in_watch` guard, sold battery/solar split |

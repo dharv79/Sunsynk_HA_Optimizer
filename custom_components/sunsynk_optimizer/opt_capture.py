@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from datetime import timedelta
 from typing import Any
 from homeassistant.util import dt as dt_util
@@ -45,6 +46,9 @@ from .flux_helpers import (
     price_source,
 )
 from .planning import (
+    DAY_BUFFER_KEYS,
+    restore_day_buffers,
+    hidden_export_text,
     flux_bands_from_charges,
     LOAD_FIT_HISTORY_DAYS,
     load_vs_expected,
@@ -173,6 +177,24 @@ class CaptureMixin:
                 continue
             by_date.setdefault(reported.isoformat(), {})[field_name] = value
         return by_date
+
+    def _save_day_buffers(self, persist: bool = True) -> None:
+        """Keep today's samples and tallies in the stored state, so a restart carries on with them (phase 152)."""
+        self.coordinator.update_state(
+            touch=False, persist=persist,
+            day_buffers=deepcopy({key: getattr(self, f"_{key}") for key in DAY_BUFFER_KEYS}),
+        )
+
+    def _restore_day_buffers(self) -> None:
+        """Startup: pick up the buffers saved earlier today; another day's are ignored (phase 152)."""
+        today = dt_util.now().date().isoformat()
+        for key, buffer in restore_day_buffers(self.coordinator.state.day_buffers, today).items():
+            setattr(self, f"_{key}", deepcopy(buffer))
+
+    async def _async_resume_day_buffers(self, _now) -> None:
+        """Soon after startup: take a sample, so the gap a restart leaves is minutes, not the wait for the next tick."""
+        if self._essential_state(self.battery_soc_entity) is not None:
+            self._sample_hourly()
 
     def _sample_hourly(self) -> None:
         """Add a timed sample of SOC and the daily import/load/PV meters to today's buffer (phase 86)."""
@@ -307,7 +329,7 @@ class CaptureMixin:
             free_credit,
             self._over_limit.get("kwh") if self._over_limit.get("date") == date else None,
         )
-        # Phase 116: hours at >=95% / 100% from the day buffer (partial after a restart; read-only).
+        # Phase 116: hours at >=95% / 100% from the day buffer (read-only).
         buffer = self._hourly["samples"] if self._hourly.get("date") == date else []
         high = high_soc_hours(buffer) or {"high_soc_hours": None, "full_soc_hours": None, "high_soc_sample_hours": None}
         record = {
@@ -611,7 +633,8 @@ class CaptureMixin:
             "🔋 Sunsynk: export the inverter didn't see",
             f"Your smart meter recorded {summary['unseen_kwh']:.1f} kWh more export than the inverter over "
             f"{summary['days']} days ({summary['from']} to {summary['to']}).{day_part} If that is battery "
-            "energy, it is sold for less than it cost. Check the half-hourly export in the Octopus app.",
+            "energy, it is sold for less than it cost. "
+            + (hidden_export_text(self.coordinator.state.hidden_export) or "The cause isn't clear yet from the half-hourly data."),
         )
         self.coordinator.update_state(touch=False, unseen_export_alerted=summary["to"])
 

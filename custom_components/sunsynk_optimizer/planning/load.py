@@ -367,12 +367,28 @@ def auto_away(
     return None
 
 
+HOURLY_MAX_GAP_MINUTES = 90  # same limit as solar.hourly_counter_kwh
+
+DAY_BUFFER_KEYS = ("hourly", "over_limit", "import_causes", "outside_temp", "clipped", "derated", "strings")
+
+
+def restore_day_buffers(stored: Any, today: str) -> dict[str, dict[str, Any]]:
+    """Today's running tallies saved before a restart (phase 152): {name: buffer}; other days are dropped."""
+    if not isinstance(stored, dict):
+        return {}
+    return {
+        key: stored[key] for key in DAY_BUFFER_KEYS
+        if isinstance(stored.get(key), dict) and stored[key].get("date") == today
+    }
+
+
 def hourly_profile(samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Per-hour {hour, soc, grid_import_kwh, load_kwh, pv_kwh} from timed samples of daily meters.
 
     ``samples`` are {minute, soc, grid_import_kwh, load_kwh} (the two kWh values are
     cumulative day counters). The change between consecutive samples belongs to the earlier
-    sample's hour; a missing value or a counter reset (negative step) contributes nothing, and an
+    sample's hour; a missing value, a counter reset (negative step) or a gap over
+    HOURLY_MAX_GAP_MINUTES (Home Assistant was off) contributes nothing, and an
     hour with no usable step reports None, never 0 (rule 11). soc is the hour's first reading.
     pv_kwh (phase 136) is the solar counter interpolated to the hour boundaries
     (solar.hourly_counter_kwh), so it lines up with Open-Meteo's clock hours.
@@ -390,6 +406,8 @@ def hourly_profile(samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if i + 1 == len(ordered):
             continue
         nxt = ordered[i + 1]
+        if nxt["minute"] - cur["minute"] > HOURLY_MAX_GAP_MINUTES:
+            continue
         for key in ("grid_import_kwh", "load_kwh"):
             a, b = cur.get(key), nxt.get(key)
             if _is_number(a) and _is_number(b) and b >= a:
