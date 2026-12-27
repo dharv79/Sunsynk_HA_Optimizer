@@ -1,6 +1,6 @@
 # Phase 159: Use the integration's own hourly log in the home history check
 
-Status: Done (user request 27/12/2026). Size: S.
+Status: Done, merged (3d48771, PR #307), not yet released. Size: S.
 
 ## Goal
 
