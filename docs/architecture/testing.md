@@ -50,7 +50,7 @@ python3 -m py_compile custom_components/sunsynk_optimizer/*.py
 | `tests/test_meter_reconciliation.py` | Phase 44 `meter_reconciliation` (22:00 cut-off, tolerance, missing → None), `divergence_streak` |
 | `tests/test_meter_bands.py` | Phase 146 Flux band split of meter slots (edges, £, unpriced → None), `unseen_export_kwh`, `meter_bands_record`, weekly `unseen_export_summary`; standing default 56.61p |
 | `tests/test_hidden_export.py` | Phase 152 day-buffer restore, long-gap handling and wiring; `hidden_export_slots`/`_diagnosis` verdicts, suggested trickle feed, setting-change window, notify-once, settings-check allowance |
-| `tests/test_history.py` | Phase 157 whole-day filter, SOC means by local hour, strategy costs (hand sum, wear, unprofitable export), monthly summary, hour profile, peak-load check, monthly re-run, read-only |
+| `tests/test_history.py` | Phase 157 whole-day filter, SOC means by local hour, strategy costs (hand sum, wear, unprofitable export), monthly summary, hour profile, peak-load check, monthly re-run, read-only; phase 159 joining our own logged days, part-estimated days, midnight head |
 | `tests/test_explain_plan.py` | Phase 58 `explain_plan` (one test per reason code, adjustments, shadow, missing data) |
 | `tests/test_peak_export_recheck.py` | Phase 66 `peak_export_recheck` (lower/raise, 0.5 kWh gate, reserve floor, missing inputs) |
 | `tests/test_free_event_dst.py` | Phase 51 DST-safe `elapsed_seconds`/`shift_hours`/`free_event_watch_from`, `free_event_in_watch` guard, sold battery/solar split |

@@ -62,6 +62,7 @@ from .planning import (
     unseen_export_summary,
     auto_away,
     overnight_target_too_high,
+    full_day_hours,
     hourly_profile,
     high_soc_hours,
     high_soc_totals,
@@ -221,6 +222,16 @@ class CaptureMixin:
         split = reserve_hold_cost(hourly, BATTERY_LOW_SOC, prices)
         await self.data_logger.async_log_hourly_profile(date=date, hourly=hourly, **split)
         return {"type": "hourly_profile", "date": date, "hourly": hourly, **split}
+
+    async def _async_close_day(self, now) -> None:
+        """23:59: log all 24 hours of the day for the history check (phase 159); no writes."""
+        await self._guarded(lambda: self._async_log_hourly_day(dt_util.as_local(now).date().isoformat()), "Full-day hourly log")
+
+    async def _async_log_hourly_day(self, date: str) -> None:
+        self._sample_hourly()
+        hourly = full_day_hours(self._hourly["samples"] if self._hourly.get("date") == date else [])
+        if hourly:
+            await self.data_logger.async_log_hourly_day(date=date, hourly=hourly)
 
     async def _async_meter_snapshot(self, now) -> None:
         time = dt_util.as_local(now).strftime("%H:%M")

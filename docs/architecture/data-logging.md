@@ -169,3 +169,7 @@ The in-memory day tallies (`planning.DAY_BUFFER_KEYS`) are saved to `state.day_b
 ## Home Assistant's own history (phase 157, 27/12/2026)
 
 `async_run_load_history` reads up to 400 days of hourly long-term statistics (monthly at most, or the **Read home history** button) and logs a `load_history` record. It is kept apart from `hourly_profile`, and nothing live reads it. Maths and limits: `planning/history.py`; design and first results: `docs/plans/phases/157-learn-from-home-assistant-history.md`.
+
+## Our own hourly days in the history check (phase 159, 27/12/2026)
+
+The 22:00 `hourly_profile` record lacks 22:00-24:00, so a `hourly_day` record with all 24 hours is written at 23:59 from the same sample buffer. `planning.join_history` adds logged days to Home Assistant's whole days (Home Assistant wins, hours are never mixed within a day). Older `hourly_profile` days get the typical load for hours 22 and 23 and are counted as part-estimated; unread dark-hour solar is 0. Logged days have no export. `load_history.sources` gives the day counts and the load difference on days both have.
