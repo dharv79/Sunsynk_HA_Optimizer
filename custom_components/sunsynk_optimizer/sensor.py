@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_SYSTEM_COST_GBP, DOMAIN
 from .data_logger import DataLogger
 from .entity import optimizer_device_info, pin_entity_id
 from .planning import PAYBACK_START, KPI_SENSORS, payback_summary, WEEKLY_KPI_SENSORS, weekly_kpi_values, clip_text, explain_plan, free_event_attributes, kpi_sensor_values, pv_string_attributes, upgrade_options
@@ -227,7 +227,7 @@ class SavingsTotalSensor(CoordinatorEntity, SensorEntity):
 
 
 class PaybackSensor(CoordinatorEntity, SensorEntity):
-    """% of the £9499 investment repaid by savings (phase 119), with the projected payback date."""
+    """% of the system cost (options) repaid by savings (phase 119), with the projected payback date."""
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:cash-check"
@@ -242,7 +242,10 @@ class PaybackSensor(CoordinatorEntity, SensorEntity):
 
     def _summary(self) -> dict[str, Any]:
         st = self.coordinator.state
-        return payback_summary(st.savings_ledger, st.payback_opening_gbp, dt_util.now().date().isoformat())
+        return payback_summary(
+            st.savings_ledger, st.payback_opening_gbp, dt_util.now().date().isoformat(),
+            self.coordinator.optimizer.cfg.get(CONF_SYSTEM_COST_GBP),
+        )
 
     @property
     def native_value(self) -> float | None:

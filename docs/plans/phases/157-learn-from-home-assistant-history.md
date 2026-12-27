@@ -40,4 +40,4 @@ Read the hourly load, grid import, grid export and battery SOC that Home Assista
 - `peak_load_check` compares three ways of predicting the peak load. **Not built:** feeding the longer history to the live load profile (phase 71). Do that only if a longer window beats the last 14 days.
 - It uses its own day model, not the phase 72 twin, which replays snapshot segments and has no peak export.
 - Comparing solar with the installer's estimate and battery discharge with the warranty limit is done by reading the output; neither figure is in the code.
-- Also in this change: the payback tracker uses £9,499, the invoice total (was £9,000).
+- Also in this change (user request): the payback tracker takes the system cost from a new option, `system_cost_gbp`. It was a fixed £9,000 in the code. Blank means no percentage or date.

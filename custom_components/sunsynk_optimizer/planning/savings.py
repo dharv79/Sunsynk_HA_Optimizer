@@ -19,7 +19,7 @@ from __future__ import annotations
 from datetime import date as date_cls, timedelta
 from typing import Any
 
-from .core import _num
+from .core import _num, round_or_none
 from .kpis import no_system_baseline
 
 BASIS_DAY = "day"
@@ -110,7 +110,6 @@ def backfill_text(totals: dict[str, Any], counts: dict[str, int]) -> str:
     )
 
 
-PAYBACK_INVESTMENT_GBP = 9499.0  # the installation invoice
 PAYBACK_START = "2025-06-01"
 PAYBACK_WINDOW_DAYS = 90
 
@@ -119,11 +118,12 @@ def payback_summary(
     ledger: dict[str, list[Any]] | None,
     opening_gbp: Any = 0.0,
     today: str | None = None,
-    investment_gbp: float = PAYBACK_INVESTMENT_GBP,
+    investment_gbp: Any = None,
     window_days: int = PAYBACK_WINDOW_DAYS,
 ) -> dict[str, Any]:
     """Progress of the savings towards paying back the investment (phase 119).
 
+    investment_gbp is the system cost from the options; blank or 0 gives no percentage, remainder or date.
     saved = the user's opening balance (savings before tracking began) + the ledger total. The rate is the
     saving per day over the last `window_days` of ledger days; with fewer than 7 such days, or a rate of 0 or
     less, the payback date is None (unknown, never a guess).
@@ -132,11 +132,15 @@ def payback_summary(
     rows = {d: r for d, r in (ledger or {}).items() if isinstance(r, (list, tuple)) and len(r) >= 2}
     tracked = round(sum(r[0] - r[1] for r in rows.values()), 2)
     saved = round(opening + tracked, 2)
-    remaining = round(max(investment_gbp - saved, 0.0), 2)
+    try:
+        cost = float(investment_gbp or 0) or None
+    except (TypeError, ValueError):
+        cost = None
+    remaining = None if cost is None else round(max(cost - saved, 0.0), 2)
     out: dict[str, Any] = {
-        "investment_gbp": round(investment_gbp, 2), "opening_gbp": round(opening, 2), "tracked_gbp": tracked,
+        "investment_gbp": round_or_none(cost), "opening_gbp": round(opening, 2), "tracked_gbp": tracked,
         "saved_gbp": saved, "remaining_gbp": remaining,
-        "percent": round(min(max(saved / investment_gbp * 100.0, 0.0), 100.0), 1) if investment_gbp > 0 else None,
+        "percent": round(min(max(saved / cost * 100.0, 0.0), 100.0), 1) if cost else None,
         "tracked_days": len(rows), "per_day_gbp": None, "payback_date": None, "years_left": None,
     }
     if not today:
@@ -147,6 +151,8 @@ def payback_summary(
         return out
     per_day = sum(r[0] - r[1] for r in recent) / len(recent)
     out["per_day_gbp"] = round(per_day, 2)
+    if remaining is None:
+        return out
     if remaining <= 0:
         out["years_left"] = 0.0
     elif per_day > 0:

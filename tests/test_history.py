@@ -110,6 +110,12 @@ def test_run_is_read_only():
     assert "_async_post_with_status" not in src and "_async_write_setting" not in src and "async_push" not in src
 
 
-def test_payback_uses_the_invoice(planning):
-    assert planning.PAYBACK_INVESTMENT_GBP == 9499.0
-    assert planning.payback_summary({}, 0.0)["investment_gbp"] == 9499.0
+def test_payback_cost_comes_from_the_options(planning):
+    ledger = {f"2026-11-{d:02d}": [6.0, 2.0, "day"] for d in range(1, 11)}
+    for blank in (None, 0, ""):
+        s = planning.payback_summary(ledger, 10.0, "2026-11-12", blank)
+        assert s["investment_gbp"] is None and s["percent"] is None and s["remaining_gbp"] is None and s["payback_date"] is None
+        assert s["saved_gbp"] == 50.0 and s["per_day_gbp"] == 4.0
+    assert planning.payback_summary(ledger, 10.0, "2026-11-12", "500")["percent"] == 10.0
+    for name in ("sensor.py", "dashboard_installer.py", "planning/savings.py"):
+        assert "9000" not in (PKG / name).read_text() and "9499" not in (PKG / name).read_text()

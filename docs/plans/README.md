@@ -164,7 +164,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 154. Prompts to run appliances in the cheap window | Planned, not built | S, ~30-50k est |
 | 155. Gas against weather report | Planned, not built | S, ~30-45k est |
 | 156. Day graph and live picture for another app | Planned, not built (confirm the need first) | M, ~60-90k est |
-| 157. Learn from Home Assistant's own hourly history; payback uses the £9,499 invoice (user request 27/12/2026) | In progress | S, ~60k est |
+| 157. Learn from Home Assistant's own hourly history; payback cost is an option (user request 27/12/2026) | In progress | S, ~60k est |
 | 158. Live smart meter check | Planned, not built (needs a live meter reader) | S, ~35-50k est |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
