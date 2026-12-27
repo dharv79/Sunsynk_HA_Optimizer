@@ -110,7 +110,7 @@ def backfill_text(totals: dict[str, Any], counts: dict[str, int]) -> str:
     )
 
 
-PAYBACK_INVESTMENT_GBP = 9000.0
+PAYBACK_INVESTMENT_GBP = 9499.0  # the installation invoice
 PAYBACK_START = "2025-06-01"
 PAYBACK_WINDOW_DAYS = 90
 

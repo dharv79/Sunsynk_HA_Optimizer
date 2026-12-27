@@ -227,7 +227,7 @@ class SavingsTotalSensor(CoordinatorEntity, SensorEntity):
 
 
 class PaybackSensor(CoordinatorEntity, SensorEntity):
-    """% of the £9000 investment repaid by savings (phase 119), with the projected payback date."""
+    """% of the £9499 investment repaid by savings (phase 119), with the projected payback date."""
 
     _attr_has_entity_name = True
     _attr_icon = "mdi:cash-check"

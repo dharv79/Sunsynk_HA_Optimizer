@@ -165,3 +165,7 @@ See `docs/plans/phases/129-review-logging-reports.md`.
 ## Day buffers survive a restart (phase 152, 27/12/2026)
 
 The in-memory day tallies (`planning.DAY_BUFFER_KEYS`) are saved to `state.day_buffers` on the 30-minute tick and on unload, and restored in `async_setup` when dated today. A Home Assistant restart therefore loses at most 30 minutes instead of the day so far. Every step helper ignores gaps that are too long (`hourly_profile` and `hourly_counter_kwh` 90 minutes), so an outage leaves unknown hours, never wrong ones. Notes elsewhere that a restart loses the day's tally describe the behaviour before this phase.
+
+## Home Assistant's own history (phase 157, 27/12/2026)
+
+`async_run_load_history` reads up to 400 days of hourly long-term statistics (monthly at most, or the **Read home history** button) and logs a `load_history` record. It is kept apart from `hourly_profile`, and nothing live reads it. Maths and limits: `planning/history.py`; design and first results: `docs/plans/phases/157-learn-from-home-assistant-history.md`.

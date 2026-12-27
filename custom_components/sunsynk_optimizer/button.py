@@ -38,6 +38,7 @@ async def async_setup_entry(
             SunsynkOptimizerButton(coordinator, entry, "cancel_free_event", "Cancel free event"),
             SunsynkOptimizerButton(coordinator, entry, "clear_notices", "Clear notices", "button.clear_notices"),
             SunsynkOptimizerButton(coordinator, entry, "backfill_solar_history", "Backfill solar forecast history"),
+            SunsynkOptimizerButton(coordinator, entry, "read_home_history", "Read home history"),
         ]
     )
 
@@ -68,6 +69,9 @@ class SunsynkOptimizerButton(CoordinatorEntity, ButtonEntity):
             await self.coordinator.optimizer.async_cancel_free_event()
         elif self._key == "clear_notices":
             await self.coordinator.optimizer.async_clear_notices()
+        elif self._key == "read_home_history":
+            optimizer = self.coordinator.optimizer
+            await optimizer._guarded(lambda: optimizer.async_run_load_history(force=True), "Home history")
         elif self._key == "backfill_solar_history":
             optimizer = self.coordinator.optimizer
             await optimizer._guarded(lambda: optimizer.async_run_om_backfill(force=True), "Open-Meteo backfill")

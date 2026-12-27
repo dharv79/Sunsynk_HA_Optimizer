@@ -65,6 +65,7 @@ RECORD_TYPES = (
     "hourly_profile", "om_forecast", "om_backfill",
     "import_causes",
     "import_plan",
+    "load_history",
     "inverter_drift",
     "inverter_event",
     "meter_reconciliation_export",
@@ -372,6 +373,10 @@ class DataLogger:
     async def async_log_om_forecast(self, **fields: Any) -> None:
         """Log the 01:55 Open-Meteo hourly forecast (phase 136, shadow): one per date (deduped)."""
         await self._async_append(_record("om_forecast", **fields))
+
+    async def async_log_load_history(self, **fields: Any) -> None:
+        """Log the summary of Home Assistant's own hourly history (phase 157)."""
+        await self._async_append(_record("load_history", **fields))
 
     async def async_log_om_backfill(self, **fields: Any) -> None:
         """Log the Open-Meteo archive backfill and walk-forward backtest summary (phase 138)."""

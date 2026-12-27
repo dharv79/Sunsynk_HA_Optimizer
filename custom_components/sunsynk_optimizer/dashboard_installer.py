@@ -615,7 +615,7 @@ def _energy(s) -> dict[str, Any]:
         _tile("sensor.kpi_week_system_saving", "Last week saved £", "mdi:piggy-bank-outline", "green"),
         _tile("sensor.savings_total", "Total saved £", "mdi:piggy-bank", "green"),
         _tile("sensor.payback", "Investment repaid %", "mdi:cash-check", "green"),
-        {"type": "gauge", "entity": "sensor.payback", "name": "Payback of GBP 9000", "min": 0, "max": 100,
+        {"type": "gauge", "entity": "sensor.payback", "name": "Payback of GBP 9499", "min": 0, "max": 100,
          "needle": True, "severity": {"green": 50, "yellow": 20, "red": 0}},
         {"type": "markdown", "title": "Payback since June 2025",
          "content": (
