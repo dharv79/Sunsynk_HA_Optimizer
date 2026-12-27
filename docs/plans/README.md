@@ -166,7 +166,7 @@ Sunsynk HA Optimizer 1.0.11 is the latest stable release (Octopus cost link, wee
 | 156. Day graph and live picture for another app | Planned, not built (confirm the need first) | M, ~60-90k est |
 | 157. Learn from Home Assistant's own hourly history; payback cost is an option (user request 27/12/2026) | Done, merged (1e73bf79ebc58947cd0b671ac1e5015e16af73dd, PR #303), released in 2.3.28 | S, ~60k est |
 | 158. Live smart meter check | Planned, not built (needs a live meter reader) | S, ~35-50k est |
-| 159. Use the integration's own hourly log in the home history check (user request 27/12/2026) | Done, merged (3d48771, PR #307) | S |
+| 159. Use the integration's own hourly log in the home history check (user request 27/12/2026) | Done, merged (3d48771, PR #307), released in 2.3.29 | S |
 
 Phases 12–21 come from the efficiency improvement list (06/10/2026) and are numbered in build order: 12 → 13 → 14 (baseline KPIs) → 15 → 16 → 17; 18–20 independent; 21 after the phase 10 live test. New behaviour ships in shadow/logged form first where it changes inverter writes.
 
