@@ -1,6 +1,6 @@
 # Phase 157: Learn from Home Assistant's own hourly history
 
-Status: Done, merged (1e73bf79ebc58947cd0b671ac1e5015e16af73dd, PR #303). (User request 27/12/2026). Size: S, ~60k est.
+Status: Done, merged (1e73bf79ebc58947cd0b671ac1e5015e16af73dd, PR #303), released in 2.3.28. (User request 27/12/2026). Size: S, ~60k est.
 
 ## Goal
 
