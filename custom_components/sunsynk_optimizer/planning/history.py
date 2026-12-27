@@ -21,6 +21,7 @@ from statistics import mean, median
 from typing import Any
 
 from .core import CHARGE_EFFICIENCY, ROUND_TRIP_EFFICIENCY, _is_number, price_at, round_or_none
+from .load import hourly_profile
 
 HISTORY_DAYS = 400
 HISTORY_RERUN_DAYS = 30
@@ -33,6 +34,9 @@ _DAY_HOLD = range(10, 32)  # 05:00-16:00
 _PEAK = range(32, 38)  # 16:00-19:00
 _ORDER = (*range(4, 48), *range(0, 4))  # a day runs 02:00 to 02:00, one cheap window to the next
 _TARGET_STEPS = 10
+_DARK_HOURS = frozenset((0, 1, 2, 3, 22, 23))  # no solar in these, so an unread solar hour is 0
+_UNLOGGED_HOURS = frozenset((22, 23))  # the 22:00 record stops here
+_MIN_TYPICAL_DAYS = 3
 
 
 def stats_hourly_mean(rows: list[dict[str, Any]], tz: tzinfo) -> dict[str, dict[int, float]]:
@@ -81,6 +85,75 @@ def history_days(
             "soc_19": (soc.get(day) or {}).get(19),
         }
     return out
+
+
+def full_day_hours(samples: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``hourly_profile`` of a whole day's samples (phase 159), plus what the day counters already held
+    at the first sample, when that was before 01:00 and the counter had started again from zero."""
+    ordered = sorted((s for s in samples if _is_number(s.get("minute"))), key=lambda s: s["minute"])
+    rows = hourly_profile(ordered)
+    if len(ordered) > 1 and ordered[0]["minute"] < 60 and rows:
+        for key in ("load_kwh", "grid_import_kwh"):
+            first, second = ordered[0].get(key), ordered[1].get(key)
+            if _is_number(first) and _is_number(second) and 0 <= first <= second and rows[0][key] is not None:
+                rows[0][key] = round(rows[0][key] + first, 3)
+    return rows
+
+
+def _logged_rows(records: list[dict[str, Any]], before: str, skip: set[str] | frozenset[str]) -> dict[str, dict[int, dict]]:
+    """{date: {hour: row}} from our own log; the whole-day record wins over the 22:00 one."""
+    out: dict[str, dict[int, dict]] = {}
+    for kind in ("hourly_profile", "hourly_day"):
+        for rec in records:
+            day = str(rec.get("date") or "")
+            if rec.get("type") == kind and day and day < before and day not in skip:
+                out[day] = {int(h["hour"]): h for h in rec.get("hourly") or [] if _is_number(h.get("hour"))}
+    return out
+
+
+def join_history(
+    ha_days: dict[str, dict[str, Any]], records: list[dict[str, Any]], before: str,
+    skip: set[str] | frozenset[str] = frozenset(),
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    """(days, sources): Home Assistant's whole days plus the integration's own logged days (phase 159).
+
+    Home Assistant's day wins; hours are never mixed within a day. A logged day without 22:00-24:00 gets
+    the typical load for those hours, from the days that have them, and is counted as part-estimated.
+    Logged days have no export, and a part-estimated one no import either.
+    """
+    logged = _logged_rows(records, before, skip)
+
+    def _values(rows: dict[int, dict], key: str, dark_zero: bool = False) -> list[float | None]:
+        out = [(rows.get(h) or {}).get(key) for h in range(24)]
+        return [0.0 if v is None and dark_zero and h in _DARK_HOURS else v for h, v in enumerate(out)]
+
+    loads = {day: _values(rows, "load_kwh") for day, rows in logged.items()}
+    known = [d["load"] for d in ha_days.values()] + [v for v in loads.values() if None not in v]
+    typical = {h: median(v[h] for v in known) for h in _UNLOGGED_HOURS} if len(known) >= _MIN_TYPICAL_DAYS else {}
+
+    ours: dict[str, dict[str, Any]] = {}
+    estimated: set[str] = set()
+    for day, rows in logged.items():
+        load, solar = loads[day], _values(rows, "pv_kwh", dark_zero=True)
+        missing = {h for h in range(24) if load[h] is None}
+        if missing and typical and missing <= _UNLOGGED_HOURS:
+            load = [typical[h] if h in missing else v for h, v in enumerate(load)]
+            estimated.add(day)
+        if None in load or None in solar or sum(load) <= 0:
+            continue
+        imported = _values(rows, "grid_import_kwh")
+        ours[day] = {
+            "load": load, "pv": solar, "import": None if None in imported else imported, "export": None,
+            "soc_19": (rows.get(19) or {}).get("soc"),
+        }
+
+    both = [d for d in ours if d in ha_days and d not in estimated]
+    gaps = [abs(sum(ours[d]["load"]) - sum(ha_days[d]["load"])) / sum(ha_days[d]["load"]) * 100 for d in both]
+    added = [d for d in ours if d not in ha_days]
+    return {**{d: ours[d] for d in added}, **ha_days}, {
+        "ha_days": len(ha_days), "log_days": len(added), "estimated_days": len(estimated & set(added)),
+        "overlap_days": len(both), "load_diff_pct": round(mean(gaps), 1) if gaps else None,
+    }
 
 
 def slot_prices(bands: list[tuple[int, int, float]]) -> list[float] | None:
@@ -260,7 +333,13 @@ def peak_load_check(days: dict[str, dict[str, Any]], min_prior: int = 14) -> dic
 
 def history_text(summary: dict[str, Any]) -> str:
     """The one message after a run, in plain words."""
-    head = f"Read {summary['days']} whole days of Home Assistant history ({summary['from']} to {summary['to']})."
+    sources = summary.get("sources") or {}
+    split = (
+        f" {sources['ha_days']} came from Home Assistant and {sources['log_days']} from this integration's own log"
+        f" ({sources['estimated_days']} with the last two hours estimated)."
+        if sources.get("log_days") else ""
+    )
+    head = f"Read {summary['days']} whole days of hourly history ({summary['from']} to {summary['to']}).{split}"
     overall = summary.get("overall") or {}
     if overall.get("hold_gbp") is None:
         return f"{head} No savings worked out: some tariff prices are missing."

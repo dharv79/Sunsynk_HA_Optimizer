@@ -62,6 +62,7 @@ RECORD_TYPES = (
     "grid_notice",
     "half_hourly_export",
     "half_hourly_import",
+    "hourly_day",
     "hourly_profile", "om_forecast", "om_backfill",
     "import_causes",
     "import_plan",
@@ -369,6 +370,10 @@ class DataLogger:
     async def async_log_hourly_profile(self, **fields: Any) -> None:
         """Log the day's hourly soc / grid import / load profile (phase 86): one per date (deduped)."""
         await self._async_append(_record("hourly_profile", **fields))
+
+    async def async_log_hourly_day(self, **fields: Any) -> None:
+        """Log the whole day's hourly profile just before midnight (phase 159): one per date (deduped)."""
+        await self._async_append(_record("hourly_day", **fields))
 
     async def async_log_om_forecast(self, **fields: Any) -> None:
         """Log the 01:55 Open-Meteo hourly forecast (phase 136, shadow): one per date (deduped)."""
@@ -1092,7 +1097,7 @@ class DataLogger:
         "import_plan", "morning_state", "day_actuals", "peak_window_usage", "charge_watchdog", "charge_outcome",
         "meter_snapshot", "day_kpis", "peak_export", "peak_cover", "overnight_load", "import_causes",
         "half_hourly_import", "half_hourly_export", "capacity_estimate", "pv_strings",
-        "meter_reconciliation_import", "meter_reconciliation_export", "battery_health", "round_trip_measured", "dynamic_tariff", "tou_shadow", "flex_event", "battery_floor", "hourly_profile",
+        "meter_reconciliation_import", "meter_reconciliation_export", "battery_health", "round_trip_measured", "dynamic_tariff", "tou_shadow", "flex_event", "battery_floor", "hourly_profile", "hourly_day",
         "om_forecast",
     )
 

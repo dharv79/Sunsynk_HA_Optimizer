@@ -94,6 +94,7 @@ from .planning import (
     stats_hourly_kwh,
     HISTORY_DAYS,
     history_days,
+    join_history,
     history_due,
     history_summary,
     history_text,
@@ -552,6 +553,7 @@ class ShadowMixin:
 
     async def async_run_load_history(self, force: bool = False) -> None:
         """Phase 157: read the hourly load, solar, grid and SOC Home Assistant keeps, and size phase 153 on it.
+        The integration's own logged days are added to it (phase 159).
 
         At startup when the last read is 30+ days old, or from the button. Read-only: no inverter writes,
         and nothing here feeds a decision."""
@@ -565,8 +567,9 @@ class ShadowMixin:
             str(r["free_start"])[:10] for r in records
             if r.get("type") == "free_event" and r.get("phase") == "done" and r.get("free_start")
         }
-        days = history_days(stats["load"], stats["pv"], stats["import"], stats["export"], stats["soc"], skip)
-        base = {"date": today.isoformat(), "hourly_days": {k: len(v) for k, v in stats.items()}, "skipped_days": len(skip)}
+        ha_days = history_days(stats["load"], stats["pv"], stats["import"], stats["export"], stats["soc"], skip)
+        days, sources = await self.hass.async_add_executor_job(join_history, ha_days, records, today.isoformat(), skip)
+        base = {"date": today.isoformat(), "hourly_days": {k: len(v) for k, v in stats.items()}, "skipped_days": len(skip), "sources": sources}
         target = self._cfg_str(CONF_DATA_REPORT_TARGET)
         if not days:
             result = {**base, "status": "unavailable"}
@@ -582,6 +585,7 @@ class ShadowMixin:
         summary = await self.hass.async_add_executor_job(history_summary, *args)
         check = await self.hass.async_add_executor_job(peak_load_check, days)
         months = summary.pop("months")
+        summary["sources"] = sources
         result = {
             **base, "status": "ok", **summary, "round_trip": round_trip, "wear_cost_p": self._wear_pence(),
             "peak_load_check": check, "hour_profile": hour_profile(days),

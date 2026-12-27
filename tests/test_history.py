@@ -30,6 +30,60 @@ def test_only_whole_days_are_kept(planning):
     assert days["2026-07-01"]["import"] is None and days["2026-07-01"]["soc_19"] == 44.0
 
 
+def _record(kind, day, hours=range(24), load=0.5, pv=None):
+    rows = [{"hour": h, "soc": 60 if h == 19 else None, "grid_import_kwh": load, "load_kwh": load, "pv_kwh": pv} for h in hours]
+    return {"type": kind, "date": day, "hourly": rows}
+
+
+def _night_dark(rec):
+    for row in rec["hourly"]:
+        if 4 <= row["hour"] < 22:
+            row["pv_kwh"] = 0.1
+    return rec
+
+
+def test_logged_days_fill_what_home_assistant_lacks(planning):
+    ha = {d: _day(load=0.5) for d in ("2026-12-01", "2026-12-02", "2026-12-03")}
+    records = [_night_dark(_record("hourly_day", "2026-12-01", load=0.51)), _night_dark(_record("hourly_day", "2026-11-30"))]
+    days, sources = planning.join_history(ha, records, "2026-12-10")
+    assert days["2026-12-01"]["load"] == [0.5] * 24  # Home Assistant's day wins
+    assert days["2026-11-30"]["export"] is None and days["2026-11-30"]["pv"][23] == 0.0
+    assert days["2026-11-30"]["soc_19"] == 60
+    assert sources == {"ha_days": 3, "log_days": 1, "estimated_days": 0, "overlap_days": 1, "load_diff_pct": 2.0}
+
+
+def test_logged_days_without_late_hours_are_part_estimated(planning):
+    records = [_night_dark(_record("hourly_profile", f"2026-12-0{i}", range(22))) for i in (1, 2, 3, 4)]
+    records.append(_night_dark(_record("hourly_day", "2026-12-04", load=0.5)))  # whole record beats the 22:00 one
+    records += [_night_dark(_record("hourly_day", f"2026-12-0{i}", load=0.6)) for i in (5, 6)]
+    days, sources = planning.join_history({}, records, "2026-12-10")
+    assert days["2026-12-01"]["load"][22] == 0.6 and days["2026-12-01"]["import"] is None
+    assert sources["estimated_days"] == 3 and sources["log_days"] == 6
+
+
+def test_logged_days_skipped_gaps_and_today(planning):
+    records = [_night_dark(_record("hourly_day", d)) for d in ("2026-12-01", "2026-12-02", "2026-12-03")]
+    records.append(_night_dark(_record("hourly_profile", "2026-12-04", range(1, 22))))  # early hour missing
+    records.append(_record("hourly_day", "2026-12-05"))  # daytime solar unread
+    days, _ = planning.join_history({}, records, "2026-12-03", {"2026-12-01"})
+    assert list(days) == ["2026-12-02"]
+    days, _ = planning.join_history({}, records, "2026-12-10")
+    assert "2026-12-04" not in days and "2026-12-05" not in days
+
+
+def test_no_estimate_without_enough_whole_days(planning):
+    days, sources = planning.join_history({}, [_night_dark(_record("hourly_profile", "2026-12-01", range(22)))], "2026-12-10")
+    assert days == {} and sources["log_days"] == 0
+
+
+def test_full_day_hours_adds_the_counter_head(planning):
+    samples = [{"minute": 20, "soc": 50, "load_kwh": 0.2, "grid_import_kwh": 0.1, "pv_kwh": 0.0},
+               {"minute": 50, "soc": 50, "load_kwh": 0.6, "grid_import_kwh": 0.3, "pv_kwh": 0.0}]
+    assert planning.full_day_hours(samples)[0]["load_kwh"] == 0.6
+    samples[0]["load_kwh"] = 14.0  # yesterday's figure, not reset yet
+    assert planning.full_day_hours(samples)[0]["load_kwh"] is None
+
+
 def test_mean_rows_by_local_hour(planning):
     tz = timezone(timedelta(hours=1))
     rows = [{"start": "2026-07-01T18:00:00+00:00", "mean": 40}, {"start": 1782932400000, "mean": 30.5}, {"start": "x", "mean": 1},

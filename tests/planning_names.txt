@@ -771,6 +771,8 @@ history_days
 history_due
 history_summary
 history_text
+full_day_hours
+join_history
 hour_profile
 peak_load_check
 slot_prices

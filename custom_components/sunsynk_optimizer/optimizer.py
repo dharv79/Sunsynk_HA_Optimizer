@@ -259,6 +259,7 @@ class SunsynkOptimizer(OvernightMixin, DaytimeMixin, CaptureMixin, ReportsMixin,
             (0, 5, self._async_free_event_notice_midnight),  # phase 133
             (19, 1, self._async_no_buy_expire),  # phase 135
             (22, 0, self._async_capture_day_actuals),  # also takes the 22:00 meter snapshot
+            (23, 59, self._async_close_day),  # phase 159
             # Phase 14 KPI snapshots at the Flux band edges.
             (2, 0, self._async_meter_snapshot),
             (5, 0, self._async_meter_snapshot),

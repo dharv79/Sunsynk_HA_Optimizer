@@ -1,6 +1,6 @@
 # Phase 159: Use the integration's own hourly log in the home history check
 
-Status: Planned, not built (user request 27/12/2026). Size: S, ~25-40k est.
+Status: Done (user request 27/12/2026). Size: S.
 
 ## Goal
 
@@ -30,3 +30,11 @@ Let the phase 157 history check also use the hourly days this integration logs i
 
 - Tests: overlap between sources, missing hours, part-estimated days, no statistics at all, away and free-event days.
 - Where both sources have a day, daily load agrees within 5%.
+
+## Built (27/12/2026)
+
+- A second record type, `hourly_day`, holds all 24 hours and is written at 23:59. The 22:00 `hourly_profile` record is unchanged.
+- `planning.join_history` adds logged days to Home Assistant's. Older days get the typical load for 22:00-24:00 and are counted as part-estimated.
+- `load_history.sources` reports days per source, part-estimated days and the load difference on days both have. Part-estimated days are not in that comparison.
+- On the records already logged to Slack, 11 extra days are usable. Most of the rest have gaps from restarts before phase 152.
+- To verify on the live system: press **Read home history** and check `sources`; `load_diff_pct` should be 5 or less once `hourly_day` records exist.
