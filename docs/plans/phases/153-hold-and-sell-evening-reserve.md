@@ -31,7 +31,10 @@ Selling alone is not worth building by itself.
 
 ## Data that would help
 
-- Battery purchase cost and warranted lifetime kWh. Both options are blank, so `wear_cost_p` is empty in every record and wear counts as free. Ask the user for them before judging the hold.
+- Battery wear (answered 27/12/2026 from the invoice and datasheet): £3,000 for two 5.32 kWh modules (4.79 kWh usable each). Warranty 10 years or 16 MWh per module, whichever is first, so 32 MWh in all. Rated life at least 6,000 cycles at 90% depth to 70% capacity, about 57 MWh.
+  - `battery_lifetime_kwh` 57,000 gives 5.3p per kWh of wear and leaves today's decisions as they are. 32,000 gives 9.4p and turns midday top-ups off (they stop above about 8p).
+  - Judge the hold with wear included: it replaces top-ups and daytime cycling, so it should cycle the battery less.
+  - Winter discharge of 11.8 kWh a day (36 days) would reach 32 MWh in about 7.4 years if it held all year.
 - Phase 157's longer history, to size the saving outside Nov-Dec.
 
 ## Order
