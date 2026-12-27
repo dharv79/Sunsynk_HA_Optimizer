@@ -193,7 +193,7 @@ Phase 116 comes from the user's question on the battery's upper limit (15/11/202
 
 Phases 138–140 come from the data-sources review of 28/11/2026 (user request: other sources to improve accuracy and efficiency). All three are free and need no key; Open-Meteo gets the location rounded to 2 dp, as in phase 136. 138 and 140 start with a feasibility check of the Open-Meteo archive and ensemble APIs and go On hold if it fails. 139 only helps Solcast users (this install uses Forecast.Solar, which has no P10/P90). **Suggested build order: 138 → 137 → 140 → 139**, then 10 → 74. 138 first because its backtest can make 137's go-live decision in days instead of weeks.
 
-Phases 152–155 come from the data review of 26/12/2026 (user request: what the logged data says is worth adding); 156 from the user's question of 17/12/2026. All are independent. 157 and 158 come from the data-sources question of 26/12/2026. Suggested order: 157 → 155 → 154 → 153 → 158 → 156, then 74 (157 first, because it sizes 153). The review also found a bigger battery (about £13 a year) and better solar forecasting not worth building for savings.
+Phases 152–155 come from the data review of 26/12/2026 (user request: what the logged data says is worth adding); 156 from the user's question of 17/12/2026. All are independent. 157 and 158 come from the data-sources question of 26/12/2026. Suggested order: 157 → 155 → 153 → 158 → 154 → 156, then 74 (157 first, because it sizes 153; 154 later, because the workday 07:00 load probably can't be moved). The review also found a bigger battery (about £13 a year) and better solar forecasting not worth building for savings.
 
 Token actuals were not metered before this index existed; record them from phase 8 on.
 

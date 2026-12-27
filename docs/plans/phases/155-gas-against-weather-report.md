@@ -24,7 +24,7 @@ Show whether a day's gas use was normal for the weather, and flag days that were
 ## Data that would help
 
 - The Octopus Energy integration's gas consumption sensor. Only gas cost is read today. If it carries half-hourly kWh like the electricity one, it shows when gas is burnt, which separates heating from hot water. Check this first; it replaces the cost-to-kWh sum above.
-- A thermostat or room temperature already in Home Assistant, if there is one: gas per degree of heating, and heating left on while away.
+- A thermostat (the user confirmed on 27/12/2026 that theirs is in Home Assistant; add an optional climate entity option): gas per degree of heating, and heating left on while away.
 
 ## Acceptance
 

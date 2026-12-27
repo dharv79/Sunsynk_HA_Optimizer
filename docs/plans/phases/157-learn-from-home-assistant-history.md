@@ -17,6 +17,7 @@ Read the hourly load, grid import, grid export and battery SOC that Home Assista
 - Reuse the phase 138 reader (`statistics_during_period`, `planning.stats_hourly_kwh`): `change` for the kWh counters, `mean` for SOC. Read-only, in the executor.
 - Keep it as separate hourly history, not as invented `hourly_profile` records, so logged and rebuilt days are never mixed up. Missing hours stay `None`.
 - One-off report: day and evening load by month, battery left at 19:00 by month, and the phase 153 saving for each month from the digital twin (phase 72).
+- Also report two yearly checks: solar generation against the installer's estimate of 5,059 kWh a year (5.52 kWp of panels; logged Nov and Dec 2026 were just over half the monthly estimate, in line with the weather forecast), and battery discharge against the 32 MWh warranty limit.
 - Then offer the longer history to the load profile (phase 71), behind its existing shadow gate. Leave out away days.
 
 ## Unlocks
