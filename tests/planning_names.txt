@@ -634,7 +634,6 @@ backfill_text
 ledger_add
 ledger_backfill
 ledger_totals
-PAYBACK_INVESTMENT_GBP
 PAYBACK_START
 PAYBACK_WINDOW_DAYS
 payback_summary
@@ -764,3 +763,15 @@ hidden_export_slots
 hidden_export_text
 trickle_allowance
 trickle_feed_update
+HISTORY_DAYS
+HISTORY_OUTPUT_KW
+HISTORY_SELL_FLOOR_SOC
+day_strategies
+history_days
+history_due
+history_summary
+history_text
+hour_profile
+peak_load_check
+slot_prices
+stats_hourly_mean

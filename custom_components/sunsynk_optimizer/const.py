@@ -166,6 +166,7 @@ CONF_BATTERY_VOLTAGE = "battery_voltage"
 GENTLE_CHARGE_SETTING = "sdBatteryCurrent"
 
 # Battery wear cost (phase 24). Blank = no wear term. Wear p/kWh = cost / lifetime throughput.
+CONF_SYSTEM_COST_GBP = "system_cost_gbp"  # what the solar and battery cost, for the payback tracker (phase 157)
 CONF_BATTERY_COST_GBP = "battery_cost_gbp"
 CONF_BATTERY_LIFETIME_KWH = "battery_lifetime_kwh"
 # Upgrade advisor (phase 50): optional prices for the payback line and the installed PV size.

@@ -45,6 +45,7 @@ from .const import (
     CONF_COST_AWARE_EXPORT_SHADOW_MODE,
     CONF_IMPORT_FEEDBACK_LIVE,
     CONF_PEAK_EXPORT_LIVE,
+    CONF_SYSTEM_COST_GBP,
     CONF_BATTERY_COST_GBP,
     CONF_BATTERY_LIFETIME_KWH,
     CONF_UPGRADE_PRICE_PER_KWH,
@@ -307,6 +308,12 @@ def _base_schema(values: dict[str, Any] | None = None, include_credentials: bool
                 description={"suggested_value": values.get(CONF_FREE_EVENT_MIN_FLOOR_SOC)},
             ): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=20, max=90, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="%")
+            ),
+            vol.Optional(
+                CONF_SYSTEM_COST_GBP,
+                description={"suggested_value": values.get(CONF_SYSTEM_COST_GBP)},
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=0, max=100000, step=1, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="£")
             ),
             vol.Optional(
                 CONF_BATTERY_COST_GBP,

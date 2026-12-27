@@ -1,6 +1,6 @@
 # Phase 157: Learn from Home Assistant's own hourly history
 
-Status: Planned, not built (data-sources question 26/12/2026). Size: S, ~40-50k est.
+Status: In progress (user request 27/12/2026). Size: S, ~60k est.
 
 ## Goal
 
@@ -29,3 +29,15 @@ Read the hourly load, grid import, grid export and battery SOC that Home Assista
 
 - Tests: missing entity, counter reset, daylight-saving days, partial history.
 - Rebuilt days agree with logged days where both exist.
+
+## As built
+
+- `planning/history.py` and `async_run_load_history` (`opt_shadow.py`): runs 240 s after startup when the last read is 30 or more days old, or from the **Read home history** button. Read-only.
+- One statistics query for load, solar, grid import, grid export and SOC, up to 400 days back. Only whole days are used, so clock-change days drop out. Away days and free-event days are skipped where they are logged.
+- Three strategies per day at today's prices (`day_strategies`): today's rules, selling before 19:00, and holding all day then selling. Each gets its best overnight target. The house load is known in advance, so the savings are ceilings.
+- Output: one `load_history` debug line, one `load_history_month` line per month, one message, and a `load_history` log record. `actual_gbp` against `model_gbp` shows how far to trust it.
+- Check on 12 logged winter days: £0.91 a month for selling alone, £7.00 for holding and selling, 12.1 kWh a day out of the battery (11.8 measured). With wear counted, holding gains more because it cycles the battery less.
+- `peak_load_check` compares three ways of predicting the peak load. **Not built:** feeding the longer history to the live load profile (phase 71). Do that only if a longer window beats the last 14 days.
+- It uses its own day model, not the phase 72 twin, which replays snapshot segments and has no peak export.
+- Comparing solar with the installer's estimate and battery discharge with the warranty limit is done by reading the output; neither figure is in the code.
+- Also in this change (user request): the payback tracker takes the system cost from a new option, `system_cost_gbp`. It was a fixed £9,000 in the code. Blank means no percentage or date.

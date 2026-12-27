@@ -386,6 +386,7 @@ All in **Settings → Devices & Services → Sunsynk Optimizer → Configure**.
 | Default full-charge day | `default_full_charge_day` | Wednesday |
 | Operation mode | `operation_mode` | auto |
 | Battery voltage | `battery_voltage` | 51.2 V |
+| Solar and battery cost (payback tracker) | `system_cost_gbp` | blank (no payback %) |
 | Battery cost / lifetime (wear cost) | `battery_cost_gbp` / `battery_lifetime_kwh` | blank (no wear term) |
 | Export limit (clipped solar) | `export_limit_w` | 0 (off) |
 | Bill period start day | `bill_start_day` | 1 |

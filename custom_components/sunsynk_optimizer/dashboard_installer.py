@@ -615,18 +615,18 @@ def _energy(s) -> dict[str, Any]:
         _tile("sensor.kpi_week_system_saving", "Last week saved £", "mdi:piggy-bank-outline", "green"),
         _tile("sensor.savings_total", "Total saved £", "mdi:piggy-bank", "green"),
         _tile("sensor.payback", "Investment repaid %", "mdi:cash-check", "green"),
-        {"type": "gauge", "entity": "sensor.payback", "name": "Payback of GBP 9000", "min": 0, "max": 100,
+        {"type": "gauge", "entity": "sensor.payback", "name": "Investment repaid", "min": 0, "max": 100,
          "needle": True, "severity": {"green": 50, "yellow": 20, "red": 0}},
         {"type": "markdown", "title": "Payback since June 2025",
          "content": (
              "{% set p = state_attr('sensor.payback', 'saved_gbp') %}"
-             "Saved **£{{ p if p is not none else '-' }}** of £{{ state_attr('sensor.payback', 'investment_gbp') }} "
-             "({{ states('sensor.payback') }}%). Left: £{{ state_attr('sensor.payback', 'remaining_gbp') }}.\n\n"
+             "Saved **£{{ p if p is not none else '-' }}** of £{{ state_attr('sensor.payback', 'investment_gbp') or '- (set the system cost in the options)' }} "
+             "({{ states('sensor.payback') }}%). Left: £{{ '-' if state_attr('sensor.payback', 'remaining_gbp') is none else state_attr('sensor.payback', 'remaining_gbp') }}.\n\n"
              "Before tracking (you entered): £{{ state_attr('sensor.payback', 'opening_gbp') }}. "
              "Tracked since {{ state_attr('sensor.savings_total', 'since') or '-' }}: £{{ state_attr('sensor.payback', 'tracked_gbp') }}.\n\n"
              "Last 90 days: £{{ state_attr('sensor.payback', 'per_day_gbp') or '-' }}/day. "
              "{% if state_attr('sensor.payback', 'payback_date') %}Paid back about {{ state_attr('sensor.payback', 'payback_date') }} "
-             "({{ state_attr('sensor.payback', 'years_left') }} years).{% else %}Payback date needs 7+ tracked days and a positive saving.{% endif %}"
+             "({{ state_attr('sensor.payback', 'years_left') }} years).{% else %}Payback date needs the system cost, 7+ tracked days and a positive saving.{% endif %}"
          )},
         {"type": "entities", "title": "Payback input", "entities": ["number.saved_before_tracking"]},
         {"type": "markdown", "title": "Savings by month",

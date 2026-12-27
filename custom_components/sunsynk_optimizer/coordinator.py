@@ -208,6 +208,8 @@ class OptimizerState:
     # Phase 152: Grid Trickle Feed {w, since}, and the latest hidden-export diagnosis.
     trickle_feed: dict[str, Any] = field(default_factory=dict)
     hidden_export: dict[str, Any] = field(default_factory=dict)
+    # Phase 157: latest read of Home Assistant's own history {date, status, days, from, to}.
+    load_history: dict[str, Any] = field(default_factory=dict)
 
 
 class SunsynkOptimizerCoordinator(DataUpdateCoordinator[OptimizerState]):

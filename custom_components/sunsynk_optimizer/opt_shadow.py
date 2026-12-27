@@ -92,6 +92,15 @@ from .planning import (
     om_ensemble_band,
     om_split_backfill,
     stats_hourly_kwh,
+    HISTORY_DAYS,
+    history_days,
+    history_due,
+    history_summary,
+    history_text,
+    hour_profile,
+    peak_load_check,
+    slot_prices,
+    stats_hourly_mean,
     om_cloud_hours,
     om_learn,
     om_predict,
@@ -537,6 +546,81 @@ class ShadowMixin:
             _LOGGER.debug("PV statistics unavailable for the Open-Meteo backfill: %s", exc)
             return {}
         return stats_hourly_kwh(list((stats or {}).get(entity) or []), tz)
+
+    async def _async_load_history_startup(self, _now) -> None:
+        await self._guarded(self.async_run_load_history, "Home history")
+
+    async def async_run_load_history(self, force: bool = False) -> None:
+        """Phase 157: read the hourly load, solar, grid and SOC Home Assistant keeps, and size phase 153 on it.
+
+        At startup when the last read is 30+ days old, or from the button. Read-only: no inverter writes,
+        and nothing here feeds a decision."""
+        today = dt_util.now().date()
+        if not force and not history_due((self.coordinator.state.load_history or {}).get("date"), today.isoformat()):
+            return
+        stats = await self._async_history_stats(today - timedelta(days=HISTORY_DAYS), today - timedelta(days=1))
+        records = await self.data_logger.async_load_records(HISTORY_DAYS)
+        skip = {str(r["date"]) for r in records if r.get("type") == "import_plan" and r.get("away") and r.get("date")}
+        skip |= {
+            str(r["free_start"])[:10] for r in records
+            if r.get("type") == "free_event" and r.get("phase") == "done" and r.get("free_start")
+        }
+        days = history_days(stats["load"], stats["pv"], stats["import"], stats["export"], stats["soc"], skip)
+        base = {"date": today.isoformat(), "hourly_days": {k: len(v) for k, v in stats.items()}, "skipped_days": len(skip)}
+        target = self._cfg_str(CONF_DATA_REPORT_TARGET)
+        if not days:
+            result = {**base, "status": "unavailable"}
+            self.coordinator.update_state(touch=False, load_history=result)
+            await self.data_logger.async_log_load_history(**result)
+            if target:
+                await self.async_notify_debug("Sunsynk Home History", json.dumps({"type": "load_history", **result}), target=target)
+            return
+        cfg = self.cfg
+        buy, sell = (slot_prices(flux_bands_from_charges(cfg.get(CONF_CHARGES), kind)) for kind in ("import", "export"))
+        round_trip = (self.coordinator.state.round_trip_measured or {}).get("ac_eff")
+        args = (days, buy, sell, self._capacity_kwh(cfg), float(self._floors()[0]), round_trip, self._wear_pence())
+        summary = await self.hass.async_add_executor_job(history_summary, *args)
+        check = await self.hass.async_add_executor_job(peak_load_check, days)
+        months = summary.pop("months")
+        result = {
+            **base, "status": "ok", **summary, "round_trip": round_trip, "wear_cost_p": self._wear_pence(),
+            "peak_load_check": check, "hour_profile": hour_profile(days),
+        }
+        await self.data_logger.async_log_load_history(**result, months=months)
+        self.coordinator.update_state(
+            touch=False, load_history={k: result[k] for k in ("date", "status", "days", "from", "to", "overall")}
+        )
+        if target:
+            lines = [{"type": "load_history", **result}, *({"type": "load_history_month", **m} for m in months)]
+            await self.async_notify_debug("Sunsynk Home History", "\n".join(json.dumps(x) for x in lines), target=target)
+        await self.async_notify("🔋 Sunsynk: home history", history_text(summary))
+
+    async def _async_history_stats(self, start, end) -> dict[str, dict[str, dict[int, float]]]:
+        """{load, pv, import, export: hourly kWh; soc: hourly mean %} by date from HA long-term statistics.
+
+        A field Home Assistant keeps no statistics for is {}."""
+        entities = {
+            "load": self.day_load_entity, "pv": self.day_pv_energy_entity, "import": self.day_grid_import_entity,
+            "export": self.day_grid_export_entity, "soc": self.battery_soc_entity,
+        }
+        tz = dt_util.DEFAULT_TIME_ZONE
+        try:
+            from homeassistant.components.recorder import get_instance
+            from homeassistant.components.recorder.statistics import statistics_during_period
+
+            first = datetime.combine(start, datetime.min.time(), tzinfo=tz)
+            last = datetime.combine(end + timedelta(days=1), datetime.min.time(), tzinfo=tz)
+            stats = await get_instance(self.hass).async_add_executor_job(
+                statistics_during_period, self.hass, first, last, {e for e in entities.values() if e}, "hour", None,
+                {"change", "mean"},
+            )
+        except Exception as exc:  # recorder not loaded, no statistics, API change
+            _LOGGER.warning("Home history unavailable: %s", exc)
+            return {key: {} for key in entities}
+        rows = {key: list((stats or {}).get(entity) or []) for key, entity in entities.items()}
+        return {
+            key: stats_hourly_mean(r, tz) if key == "soc" else stats_hourly_kwh(r, tz) for key, r in rows.items()
+        }
 
     def _newsvendor_shadow(
         self, decision, forecast_fallback: bool, paired_days: list[dict[str, Any]], today, band: str,
