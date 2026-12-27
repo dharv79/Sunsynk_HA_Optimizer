@@ -35,7 +35,7 @@ Selling alone is not worth building by itself.
   - `battery_lifetime_kwh` 57,000 gives 5.3p per kWh of wear and leaves today's decisions as they are. 32,000 gives 9.4p and turns midday top-ups off (they stop above about 8p).
   - Judge the hold with wear included: it replaces top-ups and daytime cycling, so it should cycle the battery less.
   - Winter discharge of 11.8 kWh a day (36 days) would reach 32 MWh in about 7.4 years if it held all year.
-- Phase 157's longer history, to size the saving outside Nov-Dec.
+- Phase 157's longer history, to size the saving outside Nov-Dec. The first run had 3 usable days, so wait for phase 159 and about 30 usable days.
 
 ## Order
 

@@ -9,7 +9,7 @@ Read the hourly load, grid import, grid export and battery SOC that Home Assista
 ## Why (evidence, 26/12/2026)
 
 - The debug stream holds only 13 near-complete days with hourly load, all Nov-Dec. Restarts lost the rest until phase 152. The phase 153 saving rests on those 13 days, and there is nothing for spring or summer.
-- Home Assistant keeps hourly long-term statistics indefinitely. Phase 138 already read them for solar, and its backtest covered 208 days.
+- Home Assistant keeps hourly long-term statistics indefinitely. Phase 138 already read them for solar. (Corrected 27/12/2026: its 208 days were daily totals from our own log; it found only 2 days of hourly solar.)
 
 ## Design
 
@@ -41,3 +41,7 @@ Read the hourly load, grid import, grid export and battery SOC that Home Assista
 - It uses its own day model, not the phase 72 twin, which replays snapshot segments and has no peak export.
 - Comparing solar with the installer's estimate and battery discharge with the warranty limit is done by reading the output; neither figure is in the code.
 - Also in this change (user request): the payback tracker takes the system cost from a new option, `system_cost_gbp`. It was a fixed £9,000 in the code. Blank means no percentage or date.
+
+## First live run (27/12/2026)
+
+- Home Assistant held hourly statistics from 22/12/2026 only: 5 days for every sensor, 3 usable. Savings on those days: £3.04 a month for selling alone, £4.56 for holding and selling. Too few to decide phase 153; phase 159 adds our own log as a second source.
